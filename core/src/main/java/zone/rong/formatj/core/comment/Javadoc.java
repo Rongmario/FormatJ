@@ -187,6 +187,19 @@ public final class Javadoc {
         return line.substring(index);
     }
 
+    /** The tag a line opens, or null when it opens none. */
+    static String tagName(String line) {
+        String stripped = line.strip();
+        if (stripped.length() < 2 || stripped.charAt(0) != '@' || !Character.isLetter(stripped.charAt(1))) {
+            return null;
+        }
+        int end = 1;
+        while (end < stripped.length() && Character.isLetter(stripped.charAt(end))) {
+            end++;
+        }
+        return stripped.substring(0, end).toLowerCase(Locale.ROOT);
+    }
+
     private static Tag traditionalTag(String name, List<String> sourceLines) {
         List<String> lines = new ArrayList<>(sourceLines);
         trimBlankEnds(lines);
@@ -235,19 +248,6 @@ public final class Javadoc {
             index++;
         }
         return index;
-    }
-
-    /** The tag a line opens, or null when it opens none. */
-    private static String tagName(String line) {
-        String stripped = line.strip();
-        if (stripped.length() < 2 || stripped.charAt(0) != '@' || !Character.isLetter(stripped.charAt(1))) {
-            return null;
-        }
-        int end = 1;
-        while (end < stripped.length() && Character.isLetter(stripped.charAt(end))) {
-            end++;
-        }
-        return stripped.substring(0, end).toLowerCase(Locale.ROOT);
     }
 
     // ------------------------------------------------------ Markdown blocks

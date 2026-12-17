@@ -848,11 +848,18 @@ public final class CommentFormatter {
     private Doc fill(List<String> words, String prefix) {
         Doc separator = Doc.ifBreak(Doc.concat(Doc.hardLine(), Doc.text(prefix)), Doc.text(" "));
         List<Doc> parts = new ArrayList<>(words.size() * 2);
-        for (int i = 0; i < words.size(); i++) {
-            if (i > 0) {
+        for (int i = 0; i < words.size();) {
+            StringBuilder unit = new StringBuilder(words.get(i++));
+
+            // Javadoc reads `@name` at the start of a line as a block tag, so it stays with the word before it.
+            while (i < words.size() && Javadoc.tagName(words.get(i)) != null) {
+                unit.append(' ').append(words.get(i++));
+            }
+
+            if (!parts.isEmpty()) {
                 parts.add(separator);
             }
-            parts.add(Doc.text(words.get(i)));
+            parts.add(Doc.text(unit.toString()));
         }
         return Doc.fill(parts);
     }
