@@ -8,10 +8,12 @@ import java.util.Set;
 import zone.rong.formatj.api.rules.CommentRules;
 import zone.rong.formatj.api.rules.MemberOrder;
 import zone.rong.formatj.api.rules.MemberRules;
+import zone.rong.formatj.core.comment.FoldMarkers;
 import zone.rong.formatj.core.cst.GreenNode;
 import zone.rong.formatj.core.cst.MemberGroup;
 import zone.rong.formatj.core.cst.ProgramTokens;
 import zone.rong.formatj.core.cst.SyntaxKind;
+import zone.rong.formatj.core.cst.SyntaxToken;
 import zone.rong.formatj.core.lexer.Token;
 
 /**
@@ -22,6 +24,9 @@ import zone.rong.formatj.core.lexer.Token;
  * moves as a whole node, which carries its comments, annotations and trailing comment with it. The
  * move is declared as a reordering of whole stretches of the original tokens, so adding or dropping a
  * token cannot hide inside it.
+ *
+ * <p>Fold markers such as {@code //<editor-fold>} stay where they are, and members sort only between
+ * two of them.
  *
  * <p>A body is left alone when moving things in it could change what the program does or could lose
  * the author's markers: it holds a formatter-off region, a stray {@code ;} or a region the parser
@@ -72,6 +77,14 @@ public final class MemberOrderRewrite implements Rewrite {
             return body;
         }
 
+        for (int i = 0; i < order.size(); i++) {
+            List<Token> leading = ProgramTokens.leaves(declarations.get(i)).getFirst().token().leading();
+            int marker = FoldMarkers.lastIndex(leading);
+            if (marker >= 0 && order.get(i) != i) {
+                moveFoldMarkers(units.get(i), units.get(order.get(i)), endOfWhitespace(leading, marker + 1), context);
+            }
+        }
+
         List<TokenEdit.Span> spans = new ArrayList<>(declarations.size());
         List<GreenNode> rebuilt = new ArrayList<>(children.subList(0, first));
         for (int index : order) {
@@ -82,6 +95,47 @@ public final class MemberOrderRewrite implements Rewrite {
         rebuilt.add(children.getLast());
         context.record(TokenEdit.reorder(MemberRules.ORDER, "members sorted by kind", spans));
         return GreenNode.branch(body.kind(), rebuilt);
+    }
+
+    /**
+     * Hands the fold markers above {@code from}, and any comment above them, to the member that sorts
+     * into its place. {@code from} takes over the blank lines that member had.
+     *
+     * @param end one past the last piece of leading trivia of {@code from} to hand over
+     */
+    private static void moveFoldMarkers(List<GreenNode> from, List<GreenNode> to, int end, RewriteContext context) {
+        List<Token> leading = ProgramTokens.leaves(from.getFirst()).getFirst().token().leading();
+        List<Token> target = ProgramTokens.leaves(to.getFirst()).getFirst().token().leading();
+        int gap = endOfWhitespace(target, 0);
+        from.set(
+            0,
+            withLeading(from.getFirst(), concat(target.subList(0, gap), leading.subList(end, leading.size())), context)
+        );
+        to.set(
+            0,
+            withLeading(to.getFirst(), concat(leading.subList(0, end), target.subList(gap, target.size())), context)
+        );
+    }
+
+    private static int endOfWhitespace(List<Token> trivia, int start) {
+        int end = start;
+        while (end < trivia.size() && !trivia.get(end).kind().isComment()) {
+            end++;
+        }
+        return end;
+    }
+
+    /** Copies the path to the first token and gives that token other leading trivia. */
+    private static GreenNode withLeading(GreenNode node, List<Token> leading, RewriteContext context) {
+        if (node instanceof GreenNode.Leaf leaf) {
+            SyntaxToken token = leaf.token();
+            GreenNode.Leaf rebuilt = new GreenNode.Leaf(new SyntaxToken(leading, token.token(), token.trailing()));
+            context.replaced(leaf, rebuilt);
+            return rebuilt;
+        }
+        List<GreenNode> children = new ArrayList<>(node.children());
+        children.set(0, withLeading(children.getFirst(), leading, context));
+        return GreenNode.branch(node.kind(), children);
     }
 
     /** One field declaration holding the head and every declarator of a split's declarations. */
@@ -99,7 +153,7 @@ public final class MemberOrderRewrite implements Rewrite {
         }
         String off = context.rule(CommentRules.OFF_MARKER);
         String on = context.rule(CommentRules.ON_MARKER);
-        for (GreenNode node : concat(members, close)) {
+        for (GreenNode node : concat(members, List.of(close))) {
             for (Token trivia : ProgramTokens.leaves(node).getFirst().token().leading()) {
                 if (trivia.kind().isComment() &&
                     (!off.isBlank() && trivia.decodedText().contains(off) ||
@@ -111,9 +165,9 @@ public final class MemberOrderRewrite implements Rewrite {
         return false;
     }
 
-    private static List<GreenNode> concat(List<GreenNode> members, GreenNode close) {
-        List<GreenNode> all = new ArrayList<>(members);
-        all.add(close);
+    private static <T> List<T> concat(List<T> first, List<T> second) {
+        List<T> all = new ArrayList<>(first);
+        all.addAll(second);
         return all;
     }
 

@@ -377,4 +377,32 @@ class ImportRewriteTest {
         assertEquals(once, format(once, style -> style.set(ImportRules.REMOVE_UNUSED, true)));
     }
 
+    @Test
+    void importsHoldingAFoldAreNotSorted() {
+        String formatted = format(
+            """
+                import java.util.Map;
+                //region Lists
+                import java.util.List;
+                //endregion
+                import java.util.ArrayList;
+
+                class T { }
+                """,
+            rules -> rules
+        );
+        assertTrue(
+            formatted.startsWith(
+                """
+                import java.util.Map;
+                //region Lists
+                import java.util.List;
+                //endregion
+                import java.util.ArrayList;
+                """
+            ),
+            formatted
+        );
+    }
+
 }

@@ -406,6 +406,9 @@ public final class CommentFormatter {
         if (first.kind() != TokenKind.LINE_COMMENT || next.kind() != TokenKind.LINE_COMMENT) {
             return false;
         }
+        if (FoldMarkers.isMarker(first) || FoldMarkers.isMarker(next)) {
+            return false;
+        }
         boolean markdown = Prose.isMarkdownComment(first);
         if (markdown != Prose.isMarkdownComment(next)) {
             return false;
@@ -862,7 +865,7 @@ public final class CommentFormatter {
                     return false;
                 }
             }
-            if (holdsMarker(comment.text())) {
+            if (holdsMarker(comment.text()) || FoldMarkers.isMarker(comment)) {
                 return false;
             }
             if (comment.kind() == TokenKind.LINE_COMMENT) {
@@ -882,7 +885,8 @@ public final class CommentFormatter {
             comment.kind() != TokenKind.LINE_COMMENT ||
             comment.hasUnicodeEscape() ||
             Prose.isMarkdownComment(comment) ||
-            holdsMarker(comment.text())) {
+            holdsMarker(comment.text()) ||
+            FoldMarkers.isMarker(comment)) {
             return false;
         }
         String content = Prose.content(comment).strip();

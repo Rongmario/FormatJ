@@ -460,4 +460,105 @@ class MemberOrderTest {
         assertTrue(split.indexOf("public void stop()") < split.indexOf("private void run(int times)"), split);
     }
 
+    @Test
+    void foldsStayInPlaceAndSortWithinThemselves() {
+        String source = """
+                class T {
+
+                    void loose() { }
+                    //<editor-fold desc="Renderer">
+                    /** Stops. */
+                    void stop() { }
+
+                    // starts
+                    static void start() { }
+                    //</editor-fold>
+                    //region State
+                    private int count;
+                    static int total;
+                    //endregion
+                    static void last() { }
+                    int field;
+                    //region Tail
+                    void tail() { }
+                    //endregion
+
+                }
+                """;
+        String expected = """
+                class T {
+
+                    void loose() { }
+
+                    //<editor-fold desc="Renderer">
+                    // starts
+                    static void start() { }
+
+                    /** Stops. */
+                    void stop() { }
+                    //</editor-fold>
+
+                    //region State
+                    static int total;
+
+                    private int count;
+                    //endregion
+                    int field;
+
+                    static void last() { }
+
+                    //region Tail
+                    void tail() { }
+                    //endregion
+
+                }
+                """;
+        assertEquals(expected, sorted(source));
+        assertEquals(expected, sorted(expected));
+    }
+
+    @Test
+    void aFoldMarkerTrailingAMemberPinsIt() {
+        String source = """
+                class T {
+
+                    //region Methods
+                    void b() { }
+
+                    static void a() { } //endregion
+
+                    int field;
+
+                }
+                """;
+        assertEquals(source, sorted(source));
+    }
+
+    @Test
+    void laterRewritesStillFindAMemberThatTookOverAFoldMarker() {
+        String source = """
+                class T {
+
+                    //region Methods
+                    void b() { }
+
+                    static public void a() { }
+                    //endregion
+
+                }
+                """;
+        String expected = """
+                class T {
+
+                    //region Methods
+                    public static void a() { }
+
+                    void b() { }
+                    //endregion
+
+                }
+                """;
+        assertEquals(expected, sorted(source));
+    }
+
 }

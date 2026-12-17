@@ -192,11 +192,15 @@ abstract class StatementEmitter extends ExpressionEmitter {
             int minimum = i == 0
                 ? minimumAfterOpen(statement, blankLinesAfterOpen)
                 : minimumBetween(body.get(i - 1), statement);
+            int off = formatterOffIndex(statement);
+            // A comment closing a fold belongs to the code above it, so the gap goes below it.
+            int afterFold = i > 0 && off < 0 && startsWithFoldEnd(statement) ? minimum : 0;
             parts.add(optional(
-                i == 0 ? lineBreaks(edgeBlankLines(statement, minimum)) : separatorBefore(statement, minimum),
+                i == 0
+                    ? lineBreaks(edgeBlankLines(statement, minimum))
+                    : separatorBefore(statement, afterFold > 0 ? 0 : minimum),
                 inline
             ));
-            int off = formatterOffIndex(statement);
             if (off >= 0) {
                 int end = i + 1;
                 while (end < body.size() && !turnsFormattingOn(body.get(end))) {
@@ -206,17 +210,18 @@ abstract class StatementEmitter extends ExpressionEmitter {
                 i = end;
                 continue;
             }
-            HoistedLeading hoisted = hoistLeadingTrivia(statement);
+            HoistedLeading hoisted = hoistLeadingTrivia(statement, true, afterFold);
             parts.add(hoisted.leading());
             parts.add(emitBodyChild(hoisted.node(), body, i));
             i++;
         }
         if (hasLeadingComments(close)) {
             // A comment on the closing line belongs to the body, indented with it, not to the brace.
-            parts.add(lineBreaks(edgeBlankLines(close, blankLinesBeforeClose)));
+            int afterFold = !body.isEmpty() && startsWithFoldEnd(close) ? blankLinesBeforeClose : 0;
+            parts.add(lineBreaks(edgeBlankLines(close, blankLinesBeforeClose - afterFold)));
             parts.add(commentsBefore(close));
             Doc contents = Doc.indent(indentSize(), Doc.concat(parts));
-            return Doc.concat(emit(open), contents, Doc.hardLine(), closeBrace(close));
+            return Doc.concat(emit(open), contents, lineBreaks(afterFold), closeBrace(close));
         }
         Doc contents = Doc.indent(indentSize(), Doc.concat(parts));
         Doc closing = Doc.concat(

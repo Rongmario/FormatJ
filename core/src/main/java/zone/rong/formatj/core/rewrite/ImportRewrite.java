@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Set;
 
 import zone.rong.formatj.api.rules.ImportRules;
+import zone.rong.formatj.core.comment.FoldMarkers;
 import zone.rong.formatj.core.cst.GreenNode;
+import zone.rong.formatj.core.cst.ProgramTokens;
 import zone.rong.formatj.core.cst.SyntaxKind;
 import zone.rong.formatj.core.cst.SyntaxToken;
 import zone.rong.formatj.core.imports.ImportEntry;
@@ -47,6 +49,14 @@ public final class ImportRewrite implements Rewrite {
             }
         }
         return kept;
+    }
+
+    private static boolean hasFoldMarker(ImportEntry entry) {
+        return ProgramTokens.leaves(entry.node())
+            .stream()
+            .map(GreenNode.Leaf::token)
+            .anyMatch(token -> FoldMarkers.lastIndex(token.leading()) >= 0 ||
+                FoldMarkers.lastIndex(token.trailing()) >= 0);
     }
 
     private static List<String> lexemes(List<ImportEntry> entries) {
@@ -135,7 +145,7 @@ public final class ImportRewrite implements Rewrite {
             return node;
         }
 
-        boolean sorts = ImportOrder.sorts(context.style());
+        boolean sorts = ImportOrder.sorts(context.style()) && entries.stream().noneMatch(ImportRewrite::hasFoldMarker);
         List<ImportEntry> kept = context.rule(ImportRules.REMOVE_UNUSED) ? used(entries, node) : entries;
         List<ImportEntry> ordered = sorts ? ImportOrder.sorted(kept, context.style()) : kept;
 

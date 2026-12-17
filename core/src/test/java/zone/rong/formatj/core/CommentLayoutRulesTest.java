@@ -10,6 +10,7 @@ import zone.rong.formatj.api.Style;
 import zone.rong.formatj.api.StyleBuilder;
 import zone.rong.formatj.api.rules.AlignmentPolicy;
 import zone.rong.formatj.api.rules.AlignmentRules;
+import zone.rong.formatj.api.rules.CommentReflow;
 import zone.rong.formatj.api.rules.CommentRules;
 import zone.rong.formatj.api.rules.PreservationRules;
 import zone.rong.formatj.api.rules.WrapPolicy;
@@ -415,6 +416,33 @@ class CommentLayoutRulesTest {
                 """;
         assertEquals(expected, format(source, style -> style.set(CommentRules.SPACE_AFTER_LINE_COMMENT, true)));
         assertEquals(source, format(source, style -> { }));
+    }
+
+    @Test
+    void foldMarkersAreNeverReworded() {
+        String source = """
+                class T {
+
+                    void f() {
+                        //region Setup
+                        // region Nested
+                        // prose under the marker
+                        g();
+                        // endregion
+                        //endregion
+                        h();
+                    }
+
+                }
+                """;
+        assertEquals(
+            source,
+            format(
+                source,
+                style -> style.set(CommentRules.SPACE_AFTER_LINE_COMMENT, true)
+                    .set(CommentRules.REFLOW, CommentReflow.REFLOW_TO_LINE_LENGTH)
+            )
+        );
     }
 
 }

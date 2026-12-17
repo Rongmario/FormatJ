@@ -508,6 +508,7 @@ Every rule takes an `AlignmentPolicy`.
 - `comments.indent-with-code = false` keeps the indent the author wrote. `comments.keep-first-column-comments` is narrower and only pins comments that already start in column one.
 - The off and on markers work at whole members, whole statements and whole top-level declarations. A marker in the middle of an expression is ignored.
 - `comments.space-after-line-comment` only spaces prose, meaning text that starts with a letter or digit and does not end in `;`, `{`, `}`, `(` or `)`. Commented-out code, divider lines, `//noinspection` and markers like `//$NON-NLS-1$` keep their form.
+- Fold markers such as `//<editor-fold>` and `//region` are never reworded. The blank line a rule asks for between two members goes below a marker that closes a fold.
 - `comments.reflow` refills a run of `//` lines as one paragraph. It skips:
   - a comment holding a `{@code}`, `<pre>` or `@snippet` region
   - a run of `//` lines with no space after the slashes, which is what commented-out code looks like
@@ -629,6 +630,7 @@ groups = [
 - `members.keep-overloads-together` moves every overload up to the best-ranked one of its name and staticness, so access sorting never splits them. A static and an instance method of one name stay in their own groups.
 - In both lists, kinds written as one inner list rank equal and keep their source order, and a kind left out ranks after every listed one.
 - A member moves with its comments and annotations, and enum constants stay first.
+- Fold markers (`//<editor-fold>`, `//</editor-fold>`, `//region`, `//endregion`) stay in place, and members sort only between two of them. Imports holding a fold marker are not sorted.
 - A body is left alone when it holds a formatter-off region or a stray semicolon.
 - A body is left alone, with a warning, when the sort would swap two field initializers or initializer blocks whose order matters. Two fields may swap only when their initializers are built from literals, operators, casts, array initializers and names, and neither names the other.
 

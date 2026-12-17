@@ -112,6 +112,14 @@ public final class RewriteContext {
         return -1;
     }
 
+    /** Gives a leaf rebuilt with different trivia the position of the leaf it stands in for. */
+    void replaced(GreenNode.Leaf before, GreenNode.Leaf after) {
+        Integer position = positions.get(before);
+        if (position != null) {
+            positions.put(after, position);
+        }
+    }
+
     List<Diagnostic> warnings() {
         return List.copyOf(warnings);
     }

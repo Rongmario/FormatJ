@@ -8,6 +8,7 @@ import java.util.Map;
 
 import zone.rong.formatj.api.Style;
 import zone.rong.formatj.api.rules.MemberRules;
+import zone.rong.formatj.core.comment.FoldMarkers;
 
 /**
  * The group a type body member belongs to in IntelliJ IDEA's default Java arrangement order.
@@ -94,11 +95,15 @@ public final class MemberGroup {
      *
      * <p>With {@link Order#keepOverloads()} every method sorts with the best-ranked method of the same
      * name and staticness, so overloads of different access levels stay side by side.
+     *
+     * <p>A member never crosses a {@linkplain FoldMarkers fold marker}. The members between two
+     * markers sort among themselves.
      */
     public static List<Integer> arrange(List<GreenNode> members, boolean interfaceBody, Order order) {
         int[] groups = new int[members.size()];
         String[] families = new String[members.size()];
         Map<String, Integer> anchorOf = new HashMap<>();
+        int[] folds = folds(members);
         List<Integer> arrangement = new ArrayList<>(members.size());
         for (int i = 0; i < members.size(); i++) {
             GreenNode member = members.get(i);
@@ -108,7 +113,7 @@ public final class MemberGroup {
             }
             arrangement.add(i);
             families[i] = order.keepOverloads() && member.kind() == SyntaxKind.METHOD_DECLARATION
-                ? modifiers(member).contains("static") + " " + methodName(member)
+                ? folds[i] + " " + modifiers(member).contains("static") + " " + methodName(member)
                 : String.valueOf(i);
             Integer anchor = anchorOf.get(families[i]);
             if (anchor == null || groups[i] < groups[anchor]) {
@@ -120,7 +125,8 @@ public final class MemberGroup {
             anchors[i] = anchorOf.get(families[i]);
         }
         arrangement.sort(
-            Comparator.<Integer>comparingInt(i -> groups[anchors[i]])
+            Comparator.<Integer>comparingInt(i -> folds[i])
+                .thenComparingInt(i -> groups[anchors[i]])
                 .thenComparingInt(i -> anchors[i])
                 .thenComparingInt(i -> groups[i])
         );
@@ -130,6 +136,26 @@ public final class MemberGroup {
     /** Whether a field or initializer block runs in static initialization. */
     public static boolean isStatic(GreenNode member, boolean interfaceBody) {
         return modifiers(member).contains("static") || interfaceBody && member.kind() == SyntaxKind.FIELD_DECLARATION;
+    }
+
+    /**
+     * Numbers the stretches of members that fold markers divide a body into. A member with a marker
+     * trailing it on its last line is a stretch of its own, which keeps the marker where it is.
+     */
+    private static int[] folds(List<GreenNode> members) {
+        int[] folds = new int[members.size()];
+        int fold = 0;
+        boolean pinned = false;
+        for (int i = 0; i < folds.length; i++) {
+            List<GreenNode.Leaf> leaves = ProgramTokens.leaves(members.get(i));
+            boolean follows = pinned;
+            pinned = FoldMarkers.lastIndex(leaves.getLast().token().trailing()) >= 0;
+            if (follows || pinned || FoldMarkers.lastIndex(leaves.getFirst().token().leading()) >= 0) {
+                fold++;
+            }
+            folds[i] = fold;
+        }
+        return folds;
     }
 
     /** The identifier in front of a method's parameter list. */

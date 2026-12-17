@@ -23,6 +23,7 @@ import zone.rong.formatj.api.rules.TextBlockIndentPolicy;
 import zone.rong.formatj.api.rules.TextBlockRules;
 import zone.rong.formatj.api.rules.WrappingRules;
 import zone.rong.formatj.core.comment.CommentFormatter;
+import zone.rong.formatj.core.comment.FoldMarkers;
 import zone.rong.formatj.core.cst.GreenNode;
 import zone.rong.formatj.core.cst.ProgramTokens;
 import zone.rong.formatj.core.cst.SyntaxKind;
@@ -191,6 +192,13 @@ abstract class EmitSupport {
 
     protected static Doc spaceIf(boolean condition) {
         return condition ? space() : Doc.EMPTY;
+    }
+
+    protected static boolean startsWithFoldEnd(GreenNode node) {
+        SyntaxToken token = firstToken(node);
+        return token != null &&
+            !token.leadingComments().isEmpty() &&
+            FoldMarkers.isEnd(token.leadingComments().getFirst());
     }
 
     /** Copies the path to the first token and removes that token's leading trivia. */
@@ -478,11 +486,16 @@ abstract class EmitSupport {
      *     token in front of them may not end a line, which is only an opening angle bracket
      */
     protected HoistedLeading hoistLeadingTrivia(GreenNode node, boolean ownLine) {
+        return hoistLeadingTrivia(node, ownLine, 0);
+    }
+
+    /** @param afterFold minimum blank lines below the comments that close a fold above the node */
+    protected HoistedLeading hoistLeadingTrivia(GreenNode node, boolean ownLine, int afterFold) {
         SyntaxToken token = firstToken(node);
         if (token == null || token.leadingComments().isEmpty()) {
             return new HoistedLeading(Doc.EMPTY, node);
         }
-        return new HoistedLeading(leadingTrivia(token, ownLine), withoutLeadingTrivia(node));
+        return new HoistedLeading(leadingTrivia(token, ownLine, afterFold), withoutLeadingTrivia(node));
     }
 
     /** A comment, re-indented but never re-worded. */
@@ -623,15 +636,16 @@ abstract class EmitSupport {
 
     /** Comments that come before a token, each followed by whatever separated it from what follows. */
     private Doc leadingTrivia(SyntaxToken token) {
-        return leadingTrivia(token, true);
+        return leadingTrivia(token, true, 0);
     }
 
     /**
      * @param ownLine whether the first comment may start a line of its own. Where it may not — only
      *     in front of an opening angle bracket, which the layout keeps off the end of a line — it
      *     takes the space a trailing comment would, and the code it leads follows on that line.
+     * @param afterFold minimum blank lines below the run of fold-closing comments the trivia starts with
      */
-    private Doc leadingTrivia(SyntaxToken token, boolean ownLine) {
+    private Doc leadingTrivia(SyntaxToken token, boolean ownLine, int afterFold) {
         List<Token> leading = token.leading();
         List<Doc> parts = new ArrayList<>();
         boolean first = true;
@@ -670,7 +684,13 @@ abstract class EmitSupport {
                     parts.add(Doc.freshLine());
                 }
                 parts.add(placedOwnLine(run, leading, i));
-                parts.add(lineBreaks(Math.min(Math.max(0, newlines - 1), rule(BlankLineRules.MAX_CONSECUTIVE))));
+                int blankLines = Math.min(Math.max(0, newlines - 1), rule(BlankLineRules.MAX_CONSECUTIVE));
+                int next = nextComment(leading, last);
+                if (afterFold > 0 && (next < 0 || !FoldMarkers.isEnd(leading.get(next)))) {
+                    blankLines = Math.max(afterFold, blankLines);
+                    afterFold = 0;
+                }
+                parts.add(lineBreaks(blankLines));
             }
             first = false;
             i = last;
