@@ -45,21 +45,6 @@ public final class DocEmitter extends StatementEmitter {
         return node instanceof GreenNode.Leaf leaf && leaf.token().hasComments();
     }
 
-    /**
-     * Whether a node is, or ends with, an annotation.
-     *
-     * <p>The last annotation of a modifier list is followed by the declaration itself, so the decision
-     * about the line break belongs to whoever emits the declaration, not to the modifier list.
-     */
-    private static boolean endsWithAnnotation(GreenNode node) {
-        if (node.kind() == SyntaxKind.ANNOTATION) {
-            return true;
-        }
-        return node.kind() == SyntaxKind.MODIFIERS &&
-            !node.children().isEmpty() &&
-            node.children().getLast().kind() == SyntaxKind.ANNOTATION;
-    }
-
     private static boolean membersFollow(List<GreenNode> body, int enumConstantsIndex) {
         for (int i = enumConstantsIndex + 1; i < body.size(); i++) {
             if (body.get(i).kind().isMember()) {
@@ -801,7 +786,7 @@ public final class DocEmitter extends StatementEmitter {
             GreenNode child = children.get(i);
             if (i > 0) {
                 GreenNode previous = children.get(i - 1);
-                if (previous.kind() == SyntaxKind.ANNOTATION) {
+                if (previous.kind() == SyntaxKind.ANNOTATION && !followsKeywordModifier(children, i - 1)) {
                     parts.add(
                         modifierPlacement == null
                             ? annotationSeparator(child, children)

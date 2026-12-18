@@ -536,7 +536,7 @@ abstract class StatementEmitter extends ExpressionEmitter {
                 GreenNode previous = children.get(i - 1);
                 // A qualified receiver's Outer.this stays tight, like any other member access.
                 boolean tight = is(child, "[") || is(child, "]") || is(child, ".") || is(previous, ".");
-                if (previous.kind() == SyntaxKind.ANNOTATION) {
+                if (previous.kind() == SyntaxKind.ANNOTATION && !followsKeywordModifier(children, i - 1)) {
                     parts.add(annotationSeparator(child, rule(AnnotationRules.PARAMETER_PLACEMENT), children));
                 } else {
                     parts.add(spaceIf(!tight));
@@ -625,10 +625,9 @@ abstract class StatementEmitter extends ExpressionEmitter {
                 parts.add(Doc.line());
             } else if (i > 0 && !is(child, ",")) {
                 GreenNode previous = children.get(i - 1);
-                boolean afterAnnotation = previous.kind() == SyntaxKind.ANNOTATION ||
-                    previous.kind() == SyntaxKind.MODIFIERS &&
-                        !previous.children().isEmpty() &&
-                        previous.children().getLast().kind() == SyntaxKind.ANNOTATION;
+                boolean afterAnnotation = previous.kind() == SyntaxKind.ANNOTATION
+                    ? !followsKeywordModifier(children, i - 1)
+                    : endsWithAnnotation(previous);
                 parts.add(afterAnnotation ? annotationSeparator(child, placement, children) : space());
             }
             if (child.kind() == SyntaxKind.VARIABLE_DECLARATOR && firstDeclarator) {
@@ -842,7 +841,7 @@ abstract class StatementEmitter extends ExpressionEmitter {
             if (i > 0) {
                 GreenNode previous = children.get(i - 1);
                 parts.add(
-                    previous.kind() == SyntaxKind.ANNOTATION
+                    previous.kind() == SyntaxKind.ANNOTATION && !followsKeywordModifier(children, i - 1)
                         ? annotationSeparator(child, rule(AnnotationRules.PARAMETER_PLACEMENT), children)
                         : space()
                 );
@@ -852,7 +851,7 @@ abstract class StatementEmitter extends ExpressionEmitter {
         if (firstType > 0) {
             GreenNode previous = children.get(firstType - 1);
             parts.add(
-                previous.kind() == SyntaxKind.ANNOTATION
+                previous.kind() == SyntaxKind.ANNOTATION && !followsKeywordModifier(children, firstType - 1)
                     ? annotationSeparator(children.get(firstType), rule(AnnotationRules.PARAMETER_PLACEMENT), children)
                     : space()
             );

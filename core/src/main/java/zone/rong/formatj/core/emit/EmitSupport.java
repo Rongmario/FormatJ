@@ -181,6 +181,39 @@ abstract class EmitSupport {
         return true;
     }
 
+    /**
+     * Whether the annotation at {@code index} follows a keyword modifier among its siblings.
+     *
+     * <p>An annotation written after {@code public}, {@code static} or {@code final} annotates the type
+     * that follows, as a jspecify {@code @Nullable} does, so it stays beside it like a modifier.
+     */
+    protected static boolean followsKeywordModifier(List<GreenNode> siblings, int index) {
+        for (int i = 0; i < index; i++) {
+            if (siblings.get(i).kind() != SyntaxKind.ANNOTATION) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a node is, or ends with, an annotation on the declaration.
+     *
+     * <p>The last annotation of a modifier list is followed by the declaration itself, so the decision
+     * about the line break belongs to whoever emits the declaration, not to the modifier list. One
+     * written after a keyword modifier belongs to the type and is followed by a space.
+     */
+    protected static boolean endsWithAnnotation(GreenNode node) {
+        if (node.kind() == SyntaxKind.ANNOTATION) {
+            return true;
+        }
+        List<GreenNode> modifiers = node.children();
+        return node.kind() == SyntaxKind.MODIFIERS &&
+            !modifiers.isEmpty() &&
+            modifiers.getLast().kind() == SyntaxKind.ANNOTATION &&
+            !followsKeywordModifier(modifiers, modifiers.size() - 1);
+    }
+
     protected static boolean startsNewLine(GreenNode node) {
         SyntaxToken token = firstToken(node);
         return token != null && token.startsNewLine();
