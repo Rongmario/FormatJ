@@ -96,7 +96,12 @@ public sealed interface Doc {
 
     /** A break taken only when what follows cannot start on this line; see {@link Fluid}. */
     static Doc fluid(int columns, boolean spaced, Doc content) {
-        return new Fluid(columns, new Break(spaced ? BreakKind.LINE : BreakKind.SOFT), content);
+        return new Fluid(columns, new Break(spaced ? BreakKind.LINE : BreakKind.SOFT), content, false);
+    }
+
+    /** A fluid whose part a fill keeps on its line as far as the fluid; see {@link Fluid#leads()}. */
+    static Doc leadingFluid(int columns, boolean spaced, Doc content) {
+        return new Fluid(columns, new Break(spaced ? BreakKind.LINE : BreakKind.SOFT), content, true);
     }
 
     static Doc ifBreak(Doc broken, Doc flat) {
@@ -222,8 +227,11 @@ public sealed interface Doc {
      * A break in front of {@code content} that is taken only when the content's first line would not
      * fit after it. Taken, the content is indented by {@code columns}; left, the content stays on the
      * line and breaks inside itself.
+     *
+     * @param leads whether a fill may keep the part holding this fluid on its line as long as the
+     *     line reaches the fluid, since the part can take its break here
      */
-    record Fluid(int columns, Break separator, Doc content) implements Doc { }
+    record Fluid(int columns, Break separator, Doc content, boolean leads) implements Doc { }
 
     /** Fills as many parts onto each line as fit, breaking between them as needed. */
     record Fill(List<Doc> parts) implements Doc { }

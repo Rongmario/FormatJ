@@ -20,12 +20,16 @@ import zone.rong.formatj.core.ir.DocBreaks;
  */
 public final class DocPrinter {
 
+    // The indent of a command measured by fits whose fluids end the line, as they would in broken content.
+    private static final int FLUID_ENDS = -1;
+
     private final int maxWidth;
     private final boolean useTabs;
     private final int tabWidth;
     private final String lineSeparator;
     private final boolean trimTrailingWhitespace;
     private final boolean indentBlankLines;
+    private boolean stoppedAtFluid;
 
     /**
      * @param maxWidth columns a line may occupy before groups must break
@@ -300,7 +304,8 @@ public final class DocPrinter {
         // as it would have before it was first broken. A pair that reaches the closing delimiter with
         // no remaining element to break before it is measured the way the last part is.
         boolean pairFits = !multiline &&
-            fitsWithDelimiter(pair, parts.get(2), remaining, indent, afterPair, false, parts.size() <= 3);
+            (fitsWithDelimiter(pair, parts.get(2), remaining, indent, afterPair, false, parts.size() <= 3) ||
+                fitsUpToFluid(Doc.concat(content, separator), parts.get(2), remaining));
 
         commands.push(new Command(indent, mode, Doc.fill(rest)));
         if (pairFits) {
@@ -313,6 +318,17 @@ public final class DocPrinter {
             commands.push(new Command(indent, Mode.BREAK, separator));
             commands.push(new Command(indent, Mode.BREAK, content));
         }
+    }
+
+    /**
+     * Whether {@code next}, printed flat after {@code lead}, reaches a fluid before the line runs out.
+     * The fluid can take the part's break later, so the part may join this line as far as it.
+     */
+    private boolean fitsUpToFluid(Doc lead, Doc next, int remaining) {
+        Deque<Command> rest = new ArrayDeque<>();
+        rest.push(new Command(FLUID_ENDS, Mode.FLAT, next));
+        stoppedAtFluid = false;
+        return fits(lead, Mode.FLAT, remaining, rest, false, false) && stoppedAtFluid;
     }
 
     /**
@@ -407,33 +423,37 @@ public final class DocPrinter {
                     }
                     left -= text.value().length();
                 }
-                case Doc.Concat concat -> pushReversed(queue, concat.parts(), 0, mode);
-                case Doc.Fill fill -> pushReversed(queue, fill.parts(), 0, mode);
+                case Doc.Concat concat -> pushReversed(queue, concat.parts(), command.indent(), mode);
+                case Doc.Fill fill -> pushReversed(queue, fill.parts(), command.indent(), mode);
                 case Doc.Fluid fluid -> {
+                    if (command.indent() == FLUID_ENDS && fluid.leads()) {
+                        stoppedAtFluid = true;
+                        return true;
+                    }
                     if (mode != Mode.FLAT) {
                         // The line may end here, so everything measured so far did fit.
                         return true;
                     }
-                    queue.push(new Command(0, mode, fluid.content()));
-                    queue.push(new Command(0, mode, fluid.separator()));
+                    queue.push(new Command(command.indent(), mode, fluid.content()));
+                    queue.push(new Command(command.indent(), mode, fluid.separator()));
                 }
                 // Only what follows the document can be hugged. A group there decides for itself when
                 // printed, as it would in broken content, so its first line may end the measurement.
                 case Doc.Group group ->
                     queue.push(new Command(
-                        0,
+                        command.indent(),
                         group.kind() == Doc.GroupKind.FORCED_FLAT
                             ? Mode.FLAT
                             : group.kind() == Doc.GroupKind.ALWAYS || mode == Mode.HUG ? Mode.BREAK : mode,
                         group.content()
                     ));
-                case Doc.Indent indent -> queue.push(new Command(0, mode, indent.content()));
+                case Doc.Indent indent -> queue.push(new Command(command.indent(), mode, indent.content()));
                 // Indentation has no width on the line being measured: it is spent after a break.
-                case Doc.IndentIfBreak indent -> queue.push(new Command(0, mode, indent.content()));
-                case Doc.Align align -> queue.push(new Command(0, mode, align.content()));
-                case Doc.LineIndent indent -> queue.push(new Command(0, mode, indent.content()));
+                case Doc.IndentIfBreak indent -> queue.push(new Command(command.indent(), mode, indent.content()));
+                case Doc.Align align -> queue.push(new Command(command.indent(), mode, align.content()));
+                case Doc.LineIndent indent -> queue.push(new Command(command.indent(), mode, indent.content()));
                 case Doc.IfBreak ifBreak ->
-                    queue.push(new Command(0, mode, mode == Mode.BREAK ? ifBreak.broken() : ifBreak.flat()));
+                    queue.push(new Command(command.indent(), mode, mode == Mode.BREAK ? ifBreak.broken() : ifBreak.flat()));
                 case Doc.LineSuffix suffix -> lineEnded |= DocBreaks.forcesBreak(suffix.content());
                 case Doc.BreakParent ignored -> {
                     // Break propagation happens before printing.

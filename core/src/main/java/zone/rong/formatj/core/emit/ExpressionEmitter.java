@@ -281,7 +281,7 @@ abstract class ExpressionEmitter extends EmitSupport {
         boolean hugOpen = is(open, "(") && !rule(WrappingRules.BREAK_AFTER_OPEN_PAREN) && !keepOpenBreak;
         if (hugOpen && !keepRows && policy != WrapPolicy.NEVER && elements.size() > 1) {
             // A first element whose first line cannot follow the parenthesis starts the next line instead.
-            elements.set(0, Doc.fluid(0, false, elements.getFirst()));
+            elements.set(0, Doc.leadingFluid(0, false, elements.getFirst()));
         }
 
         Doc separator = rule(SpacingRules.AFTER_COMMA) ? Doc.line() : Doc.softLine();
@@ -684,6 +684,17 @@ abstract class ExpressionEmitter extends EmitSupport {
         for (GreenNode child : children.subList(2, children.size())) {
             referenced.add(emit(child));
         }
+        if (rule(WrappingRules.METHOD_REFERENCE) == WrapPolicy.NEVER) {
+            // Only the break at :: is ruled out. The qualifier may be a call that wraps as it would anywhere.
+            boolean spaced = rule(SpacingRules.AROUND_METHOD_REFERENCE_OPERATOR);
+            return Doc.concat(
+                emit(children.getFirst()),
+                spaceIf(spaced),
+                emit(children.get(1)),
+                spaceIf(spaced),
+                Doc.concat(referenced)
+            );
+        }
         return emitOperatorSeparated(
             node,
             List.of(emit(children.getFirst()), Doc.concat(referenced)),
@@ -864,12 +875,9 @@ abstract class ExpressionEmitter extends EmitSupport {
         if (rule(WrappingRules.LAMBDA_EXPRESSION_ON_ARROW_LINE)) {
             return Doc.concat(parameters, spaceIf(spaced), arrow, spaceIf(spaced), body);
         }
-        return Doc.group(Doc.concat(
-            parameters,
-            spaceIf(spaced),
-            arrow,
-            Doc.indent(continuation(), Doc.concat(spaced ? Doc.line() : Doc.softLine(), body))
-        ));
+        // The body leaves the arrow's line only when its own first line cannot fit there, so an inner
+        // lambda breaks before an outer one has to.
+        return Doc.concat(parameters, spaceIf(spaced), arrow, Doc.leadingFluid(continuation(), spaced, body));
     }
 
     protected Doc emitLambdaParameters(GreenNode node) {

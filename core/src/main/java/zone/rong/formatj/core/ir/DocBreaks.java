@@ -92,7 +92,7 @@ public final class DocBreaks {
             case Doc.Fluid fluid -> {
                 Rewritten content = rewrite(fluid.content());
                 yield new Rewritten(
-                    new Doc.Fluid(fluid.columns(), fluid.separator(), content.doc()),
+                    new Doc.Fluid(fluid.columns(), fluid.separator(), content.doc(), fluid.leads()),
                     content.forcesBreak()
                 );
             }

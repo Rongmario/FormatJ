@@ -962,6 +962,34 @@ class LayoutOptionTest {
     }
 
     @Test
+    void anInnerLambdaBreaksAfterItsArrowBeforeAnOuterOne() {
+        String source = """
+                class A {
+
+                    void f() {
+                        code.forEach((type, biomes) -> biomes.forEach(entries.computeIfAbsent(type, _ -> defaultEntryForTheBiomeLabelsInThisStamp)::add));
+                    }
+
+                }
+                """;
+        Consumer<StyleBuilder> style = builder -> builder.set(WrappingRules.METHOD_ARGUMENTS, WrapPolicy.WRAP_IF_LONG)
+            .set(WrappingRules.BREAK_AFTER_OPEN_PAREN, false)
+            .set(WrappingRules.CLOSING_DELIMITER, ClosingDelimiter.ATTACHED)
+            .set(WrappingRules.LAMBDA_EXPRESSION_ON_ARROW_LINE, false)
+            .set(WrappingRules.METHOD_REFERENCE, WrapPolicy.NEVER);
+
+        String formatted = format(source, style);
+
+        assertTrue(
+            formatted.contains("code.forEach((type, biomes) -> biomes.forEach(entries.computeIfAbsent(type, _ ->\n"),
+            formatted
+        );
+        assertTrue(formatted.contains("defaultEntryForTheBiomeLabelsInThisStamp)::add));"), formatted);
+        assertTrue(formatted.lines().allMatch(line -> line.length() <= 120), formatted);
+        assertEquals(formatted, format(formatted, style));
+    }
+
+    @Test
     void aFirstArgumentThatCannotFollowItsParenthesisStartsTheNextLine() {
         String source = "class A {\n    void f() {\n        callWithALongName(aVeryLongFirstArgument, b);\n" +
             "    }\n}\n";
