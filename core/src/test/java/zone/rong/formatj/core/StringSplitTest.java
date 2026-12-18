@@ -84,7 +84,6 @@ class StringSplitTest {
     void piecesFitAndNeverShareALineInAnyContext() {
         String w = '"' + LONG + " and then some more words to make it longer still\"";
         String source = """
-            @Ann(value = W, other = W)
             class A {
                 static final String F = W;
                 String g = c ? W : W;
@@ -134,6 +133,16 @@ class StringSplitTest {
             assertTrue(formatted.lines().noneMatch(line -> line.matches(".*\"\\s*\\+\\s*\".*")), formatted);
             assertEquals(formatted, format(formatted, style));
         }
+    }
+
+    @Test
+    void anAnnotationKeepsItsStringsWhole() {
+        String source = "class A {\n\n    @Comment(\"" + LONG + "\")\n    @Names({ \"" + LONG + "\" })\n" +
+            "    boolean b;\n\n}\n";
+
+        String formatted = format(source, Style.defaults());
+
+        assertEquals(2, formatted.split(LONG, -1).length - 1, formatted);
     }
 
     @Test

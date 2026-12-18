@@ -103,7 +103,9 @@ public final class StringSplit {
     }
 
     private static void collectSplittable(GreenNode node, Set<GreenNode.Leaf> found) {
-        if (node instanceof GreenNode.Leaf || node.kind().isVerbatim()) {
+        // An annotation's strings stay whole: they are values tools read back, and the annotation sits
+        // on a line of its own anyway.
+        if (node instanceof GreenNode.Leaf || node.kind().isVerbatim() || node.kind() == SyntaxKind.ANNOTATION) {
             return;
         }
         List<GreenNode> children = node.children();
@@ -123,9 +125,8 @@ public final class StringSplit {
         boolean last = index == children.size() - 1;
         return switch (parent.kind()) {
             case BINARY_EXPRESSION -> isPlus(parent);
-            case ARGUMENTS, ARRAY_INITIALIZER, ANNOTATION_ARGUMENTS, PARENTHESIZED_EXPRESSION -> true;
-            case VARIABLE_DECLARATOR, ASSIGNMENT_EXPRESSION, ANNOTATION_ELEMENT, DEFAULT_VALUE, LAMBDA_EXPRESSION ->
-                last;
+            case ARGUMENTS, ARRAY_INITIALIZER, PARENTHESIZED_EXPRESSION -> true;
+            case VARIABLE_DECLARATOR, ASSIGNMENT_EXPRESSION, DEFAULT_VALUE, LAMBDA_EXPRESSION -> last;
             case RETURN_STATEMENT, YIELD_STATEMENT -> index == 1;
 
             // Only an arrow case of a switch expression has a bare literal for a statement.
