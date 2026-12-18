@@ -272,8 +272,17 @@ abstract class ExpressionEmitter extends EmitSupport {
         }
 
         ListElements split = splitElements(middle);
-        List<Doc> elements = split.elements();
+        List<Doc> elements = new ArrayList<>(split.elements());
         List<Boolean> startsRow = split.startsRow();
+        // The author's break after the opening delimiter is the one this rule is named for; it is the
+        // same break the PRESERVE policy reads, so a list under either policy keeps it.
+        boolean keepOpenBreak = rule(PreservationRules.KEEP_LINE_BREAK_AFTER_OPEN_PAREN) &&
+            AuthorLines.brokeAfterFirstToken(node);
+        boolean hugOpen = is(open, "(") && !rule(WrappingRules.BREAK_AFTER_OPEN_PAREN) && !keepOpenBreak;
+        if (hugOpen && !keepRows && policy != WrapPolicy.NEVER && elements.size() > 1) {
+            // A first element whose first line cannot follow the parenthesis starts the next line instead.
+            elements.set(0, Doc.fluid(0, false, elements.getFirst()));
+        }
 
         Doc separator = rule(SpacingRules.AFTER_COMMA) ? Doc.line() : Doc.softLine();
         Doc inner;
@@ -291,11 +300,6 @@ abstract class ExpressionEmitter extends EmitSupport {
         } else {
             inner = Doc.join(separator, elements);
         }
-        // The author's break after the opening delimiter is the one this rule is named for; it is the
-        // same break the PRESERVE policy reads, so a list under either policy keeps it.
-        boolean keepOpenBreak = rule(PreservationRules.KEEP_LINE_BREAK_AFTER_OPEN_PAREN) &&
-            AuthorLines.brokeAfterFirstToken(node);
-        boolean hugOpen = is(open, "(") && !rule(WrappingRules.BREAK_AFTER_OPEN_PAREN) && !keepOpenBreak;
         Doc edge = hugOpen ? spaceIf(spaceInside) : spaceInside ? Doc.line() : Doc.softLine();
         // Braces of an initializer carry their own answer; a parenthesis follows the file-wide rule.
         boolean ownLine = is(close, "}") || is(close, ")") && closesOnOwnLine(close);

@@ -962,6 +962,29 @@ class LayoutOptionTest {
     }
 
     @Test
+    void aFirstArgumentThatCannotFollowItsParenthesisStartsTheNextLine() {
+        String source = "class A {\n    void f() {\n        callWithALongName(aVeryLongFirstArgument, b);\n" +
+            "    }\n}\n";
+
+        String formatted = format(
+            source,
+            style -> style.set(WrappingRules.MAX_LINE_LENGTH, 40)
+                .set(WrappingRules.METHOD_ARGUMENTS, WrapPolicy.WRAP_IF_LONG)
+                .set(WrappingRules.BREAK_AFTER_OPEN_PAREN, false)
+                .set(WrappingRules.CLOSING_DELIMITER, ClosingDelimiter.ATTACHED)
+        );
+
+        assertTrue(
+            formatted.contains("callWithALongName(\n            aVeryLongFirstArgument, b);"),
+            formatted
+        );
+        assertEquals(formatted, format(formatted, style -> style.set(WrappingRules.MAX_LINE_LENGTH, 40)
+            .set(WrappingRules.METHOD_ARGUMENTS, WrapPolicy.WRAP_IF_LONG)
+            .set(WrappingRules.BREAK_AFTER_OPEN_PAREN, false)
+            .set(WrappingRules.CLOSING_DELIMITER, ClosingDelimiter.ATTACHED)));
+    }
+
+    @Test
     void aQualifiedNameIsNotAChain() {
         String source = "class A {\n    void f() {\n        g(someArgument, Outer.Inner.SOME_CONSTANT_NAME);\n    }\n" +
             "}\n";

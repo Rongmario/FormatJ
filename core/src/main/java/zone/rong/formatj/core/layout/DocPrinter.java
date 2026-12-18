@@ -254,6 +254,20 @@ public final class DocPrinter {
             return;
         }
         Doc content = parts.getFirst();
+        if (content instanceof Doc.Fluid fluid &&
+            !startFits(
+                fluid.content(),
+                remaining - (fluid.separator().kind() == Doc.BreakKind.LINE ? 1 : 0),
+                parts.size() > 2 ? new ArrayDeque<>() : commands
+            )) {
+            // A part that moves to the next line takes the fill with it, so the parts after it fill
+            // from there.
+            List<Doc> moved = new ArrayList<>(parts);
+            moved.set(0, fluid.content());
+            commands.push(new Command(indent + fluid.columns(), mode, Doc.fill(moved)));
+            commands.push(new Command(indent + fluid.columns(), Mode.BREAK, fluid.separator()));
+            return;
+        }
         // A fill decides one line at a time. A hard break in what follows ends this line; it does not
         // make the words before it too wide, even when an enclosing first-line group is flat.
         // Content that spans lines does not fit either: what follows it starts a line of its own, whether
