@@ -77,32 +77,27 @@ public final class FormatJFormattingService extends AsyncDocumentFormattingServi
     }
 
     @Override
-    public @NotNull
-    Set<Feature> getFeatures() {
+    public @NotNull Set<Feature> getFeatures() {
         return FEATURES;
     }
 
     @Override
-    public @NotNull
-    Set<ImportOptimizer> getImportOptimizers(@NotNull PsiFile file) {
+    public @NotNull Set<ImportOptimizer> getImportOptimizers(@NotNull PsiFile file) {
         return IMPORT_OPTIMIZERS;
     }
 
     @Override
-    protected @Nullable
-    FormattingTask createFormattingTask(@NotNull AsyncFormattingRequest request) {
+    protected @Nullable FormattingTask createFormattingTask(@NotNull AsyncFormattingRequest request) {
         return new FormatTask(request);
     }
 
     @Override
-    protected @NotNull
-    String getNotificationGroupId() {
+    protected @NotNull String getNotificationGroupId() {
         return NOTIFICATION_GROUP;
     }
 
     @Override
-    protected @NotNull
-    String getName() {
+    protected @NotNull String getName() {
         return "FormatJ";
     }
 

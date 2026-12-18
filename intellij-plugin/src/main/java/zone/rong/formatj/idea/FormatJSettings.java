@@ -73,8 +73,7 @@ public final class FormatJSettings implements PersistentStateComponent<FormatJSe
     }
 
     @Override
-    public @Nullable
-    State getState() {
+    public @Nullable State getState() {
         return state;
     }
 

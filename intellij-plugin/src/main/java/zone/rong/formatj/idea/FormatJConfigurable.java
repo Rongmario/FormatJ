@@ -44,20 +44,17 @@ public final class FormatJConfigurable implements SearchableConfigurable, Config
     }
 
     @Override
-    public @NotNull
-    String getId() {
+    public @NotNull String getId() {
         return "zone.rong.formatj.settings";
     }
 
     @Override
-    public @Nls
-    String getDisplayName() {
+    public @Nls String getDisplayName() {
         return "FormatJ";
     }
 
     @Override
-    public @Nullable
-    JComponent createComponent() {
+    public @Nullable JComponent createComponent() {
         if (panel == null) {
             enabled = new JCheckBox("Enable FormatJ as the Java formatter");
             styleFile = new TextFieldWithBrowseButton();

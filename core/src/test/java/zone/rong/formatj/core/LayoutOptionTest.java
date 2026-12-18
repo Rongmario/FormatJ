@@ -803,7 +803,10 @@ class LayoutOptionTest {
                 .set(WrappingRules.CLOSING_DELIMITER, ClosingDelimiter.ATTACHED)
         );
 
-        assertTrue(hugged.contains("        try (X first = openFirst();\n            X second = openSecond()) {"), hugged);
+        assertTrue(
+            hugged.contains("        try (X first = openFirst();\n            X second = openSecond()) {"),
+            hugged
+        );
     }
 
     @Test
@@ -1039,12 +1042,14 @@ class LayoutOptionTest {
         String formatted = format(source, style);
 
         assertTrue(
-            formatted.contains("""
+            formatted.contains(
+                """
                         shapes.put(internal, CompletableFuture.supplyAsync(() -> {
                             ClassInfo shape = read();
                             return shape;
                         }, SHAPING));
-                """),
+                """
+            ),
             formatted
         );
         assertTrue(formatted.contains("computeIfAbsent(type,\n                _ -> defaultEntry"), formatted);
@@ -1068,11 +1073,13 @@ class LayoutOptionTest {
         String formatted = format(source, style -> { });
 
         assertTrue(
-            formatted.contains("""
+            formatted.contains(
+                """
                         }.setRegistryName(MODID, "item_test")
                             .setTranslationKey(MODID + ".item_test")
                             .setCreativeTab(CreativeTabs.TOOLS);
-                """),
+                """
+            ),
             formatted
         );
         assertEquals(formatted, format(formatted, style -> { }));
@@ -1091,14 +1098,17 @@ class LayoutOptionTest {
                 .set(WrappingRules.CLOSING_DELIMITER, ClosingDelimiter.ATTACHED)
         );
 
-        assertTrue(
-            formatted.contains("callWithALongName(\n            aVeryLongFirstArgument, b);"),
-            formatted
+        assertTrue(formatted.contains("callWithALongName(\n            aVeryLongFirstArgument, b);"), formatted);
+        assertEquals(
+            formatted,
+            format(
+                formatted,
+                style -> style.set(WrappingRules.MAX_LINE_LENGTH, 40)
+                    .set(WrappingRules.METHOD_ARGUMENTS, WrapPolicy.WRAP_IF_LONG)
+                    .set(WrappingRules.BREAK_AFTER_OPEN_PAREN, false)
+                    .set(WrappingRules.CLOSING_DELIMITER, ClosingDelimiter.ATTACHED)
+            )
         );
-        assertEquals(formatted, format(formatted, style -> style.set(WrappingRules.MAX_LINE_LENGTH, 40)
-            .set(WrappingRules.METHOD_ARGUMENTS, WrapPolicy.WRAP_IF_LONG)
-            .set(WrappingRules.BREAK_AFTER_OPEN_PAREN, false)
-            .set(WrappingRules.CLOSING_DELIMITER, ClosingDelimiter.ATTACHED)));
     }
 
     @Test

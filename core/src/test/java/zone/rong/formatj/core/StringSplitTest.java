@@ -137,9 +137,11 @@ class StringSplitTest {
 
     @Test
     void literalsJoinedByTheAuthorSplitAsOneString() {
-        String source = method("problems.add(name + \" in \" + where + \" implements more than one of Mod, ClientMod, " +
-            "ServerMod and Primer. Each needs a class of its \" + \"own, so a side's code never loads on the other " +
-            "side and game code never loads at boot\");");
+        String source = method(
+            "problems.add(name + \" in \" + where + \" implements more than one of Mod, ClientMod, ServerMod and " +
+                "Primer. Each needs a class of its \" + \"own, so a side's code never loads on the other side and " +
+                "game code never loads at boot\");"
+        );
 
         Style style = Style.builder().set(WrappingRules.MAX_LINE_LENGTH, 100).build();
 
@@ -175,7 +177,8 @@ class StringSplitTest {
     @Test
     void leadingSpacesStayWithTheWordAfterThem() {
         String characters = " !#$%&()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrstuvwxyz{|}~";
-        String source = "class A {\n\n    private static final String ENGLISH_CHARACTERS = \"" + characters + "\";\n\n}\n";
+        String source = "class A {\n\n    private static final String ENGLISH_CHARACTERS = \"" + characters +
+            "\";\n\n}\n";
 
         String formatted = format(source, Style.defaults());
 

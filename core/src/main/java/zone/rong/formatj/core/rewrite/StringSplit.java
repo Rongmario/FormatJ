@@ -46,9 +46,10 @@ public final class StringSplit {
     // Literals joined by + into the run that starts at the mapped position, which splits as one string.
     private final Map<Integer, Integer> runHead = new LinkedHashMap<>();
     private final Map<Integer, List<String>> runTokens = new LinkedHashMap<>();
-    private GreenNode runsOf;
     private final Map<Integer, Integer> budgets = new LinkedHashMap<>();
     private final Map<Integer, List<String>> chosen = new LinkedHashMap<>();
+
+    private GreenNode runsOf;
 
     public StringSplit(GreenNode original, int maxWidth, int tabWidth) {
         this.maxWidth = maxWidth;
@@ -88,7 +89,9 @@ public final class StringSplit {
             boolean space = unit == 1 && content.charAt(i - 1) == ' ';
             boolean newline = unit == 2 && content.charAt(i - 1) == 'n';
             // A run of leading spaces is not a word, so a piece is never only spaces.
-            boolean afterWord = space && i < content.length() && content.charAt(i) != ' ' &&
+            boolean afterWord = space &&
+                i < content.length() &&
+                content.charAt(i) != ' ' &&
                 !content.substring(wordStart, i).isBlank();
             if (i < content.length() && (newline || afterWord || cuts.contains(i))) {
                 words.add(content.substring(wordStart, i));
@@ -213,6 +216,20 @@ public final class StringSplit {
             }
         }
         return joined;
+    }
+
+    /** Whether the literal ends in an octal escape that a following digit would extend. */
+    private static boolean endsInOctalEscape(String lexeme) {
+        String content = lexeme.substring(1, lexeme.length() - 1);
+        int last = -1;
+        for (int i = 0; i < content.length(); i += escapeLength(content, i)) {
+            last = i;
+        }
+        return last >= 0 &&
+            content.charAt(last) == '\\' &&
+            content.length() > last + 1 &&
+            content.charAt(last + 1) >= '0' &&
+            content.charAt(last + 1) <= '7';
     }
 
     /**
@@ -375,14 +392,24 @@ public final class StringSplit {
         GreenNode left = node.children().getFirst();
         GreenNode.Leaf previous = stringLiteral(left) != null
             ? stringLiteral(left)
-            : left.kind() == SyntaxKind.BINARY_EXPRESSION && isPlus(left) ? stringLiteral(left.children().get(2)) : null;
+            : left.kind() == SyntaxKind.BINARY_EXPRESSION && isPlus(left)
+                ? stringLiteral(left.children().get(2))
+                : null;
         GreenNode.Leaf next = stringLiteral(node.children().get(2));
         Integer from = origin.get(previous);
         Integer to = origin.get(next);
-        if (from == null || to == null || to != from + 2 || !eligible.contains(previous) || !eligible.contains(next) ||
-            Synthetic.carriesComments(previous) || Synthetic.carriesComments(next) ||
-            Synthetic.carriesComments(node.children().get(1)) || endsInOctalEscape(previous.lexeme()) &&
-            next.lexeme().length() > 2 && next.lexeme().charAt(1) >= '0' && next.lexeme().charAt(1) <= '7') {
+        if (from == null ||
+            to == null ||
+            to != from + 2 ||
+            !eligible.contains(previous) ||
+            !eligible.contains(next) ||
+            Synthetic.carriesComments(previous) ||
+            Synthetic.carriesComments(next) ||
+            Synthetic.carriesComments(node.children().get(1)) ||
+            endsInOctalEscape(previous.lexeme()) &&
+                next.lexeme().length() > 2 &&
+                next.lexeme().charAt(1) >= '0' &&
+                next.lexeme().charAt(1) <= '7') {
             return;
         }
         int head = runHead.getOrDefault(from, from);
@@ -390,17 +417,6 @@ public final class StringSplit {
         List<String> tokens = runTokens.computeIfAbsent(head, key -> new ArrayList<>(List.of(previous.lexeme())));
         tokens.add("+");
         tokens.add(next.lexeme());
-    }
-
-    /** Whether the literal ends in an octal escape that a following digit would extend. */
-    private static boolean endsInOctalEscape(String lexeme) {
-        String content = lexeme.substring(1, lexeme.length() - 1);
-        int last = -1;
-        for (int i = 0; i < content.length(); i += escapeLength(content, i)) {
-            last = i;
-        }
-        return last >= 0 && content.charAt(last) == '\\' && content.length() > last + 1 &&
-            content.charAt(last + 1) >= '0' && content.charAt(last + 1) <= '7';
     }
 
     private int visualColumn(String line, int index) {

@@ -44,8 +44,7 @@ public final class FormatJCodeStyleModifier implements CodeStyleSettingsModifier
     }
 
     @Override
-    public @NotNull
-    String getName() {
+    public @NotNull String getName() {
         return "FormatJ";
     }
 
@@ -67,14 +66,12 @@ public final class FormatJCodeStyleModifier implements CodeStyleSettingsModifier
         }
 
         @Override
-        public @NotNull
-        String getTooltip() {
+        public @NotNull String getTooltip() {
             return "Indent and right margin from FormatJ";
         }
 
         @Override
-        public @NotNull
-        AnAction createDisableAction(@NotNull Project project) {
+        public @NotNull AnAction createDisableAction(@NotNull Project project) {
             return new DisableAction(project);
         }
 

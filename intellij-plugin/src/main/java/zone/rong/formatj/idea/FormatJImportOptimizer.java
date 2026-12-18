@@ -20,8 +20,7 @@ public final class FormatJImportOptimizer implements ImportOptimizer {
     }
 
     @Override
-    public @NotNull
-    Runnable processFile(@NotNull PsiFile file) {
+    public @NotNull Runnable processFile(@NotNull PsiFile file) {
         Project project = file.getProject();
         PsiDocumentManager documents = PsiDocumentManager.getInstance(project);
         Document document = documents.getDocument(file);

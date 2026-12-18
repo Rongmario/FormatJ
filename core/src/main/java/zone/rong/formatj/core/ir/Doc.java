@@ -171,6 +171,17 @@ public sealed interface Doc {
 
     }
 
+    /** How a fluid lets a fill keep the part that holds it; see {@link Fluid#lead()}. */
+    enum Lead {
+
+        NONE,
+        ALWAYS,
+
+        /** Only while the whole part would not fit on a line of its own either. */
+        UNLESS_PART_FITS_BELOW
+
+    }
+
     /**
      * Literal text; must not contain a line terminator.
      *
@@ -242,17 +253,6 @@ public sealed interface Doc {
      *     reaches the fluid, since the part can take its break here
      */
     record Fluid(int columns, Break separator, Doc content, Lead lead) implements Doc { }
-
-    /** How a fluid lets a fill keep the part that holds it; see {@link Fluid#lead()}. */
-    enum Lead {
-
-        NONE,
-        ALWAYS,
-
-        /** Only while the whole part would not fit on a line of its own either. */
-        UNLESS_PART_FITS_BELOW
-
-    }
 
     /** Fills as many parts onto each line as fit, breaking between them as needed. */
     record Fill(List<Doc> parts) implements Doc { }

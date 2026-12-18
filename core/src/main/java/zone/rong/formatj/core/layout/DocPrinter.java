@@ -30,6 +30,7 @@ public final class DocPrinter {
     private final boolean trimTrailingWhitespace;
     private final boolean indentBlankLines;
     private final boolean fromLineStart;
+
     private Doc.Fluid stoppedAt;
 
     /**
@@ -93,6 +94,31 @@ public final class DocPrinter {
     private static boolean endsWithHorizontalWhitespace(String text) {
         char last = text.charAt(text.length() - 1);
         return last == ' ' || last == '\t';
+    }
+
+    /** Whether the doc ends in a braced body, which only punctuation, such as a comma, may follow. */
+    private static boolean endsInBracedBody(Doc doc) {
+        return switch (doc) {
+            case Doc.Rebase ignored -> true;
+            case Doc.Concat concat -> {
+                List<Doc> parts = concat.parts();
+                int last = parts.size() - 1;
+                while (last >= 0 && isText(parts.get(last))) {
+                    last--;
+                }
+                yield last >= 0 && endsInBracedBody(parts.get(last));
+            }
+            case Doc.Group group -> endsInBracedBody(group.content());
+            case Doc.Fluid fluid -> endsInBracedBody(fluid.content());
+            case Doc.Indent indent -> endsInBracedBody(indent.content());
+            case Doc.IndentIfBreak indent -> endsInBracedBody(indent.content());
+            default -> false;
+        };
+    }
+
+    private static boolean isText(Doc doc) {
+        return doc instanceof Doc.Text ||
+            doc instanceof Doc.Concat concat && concat.parts().stream().allMatch(DocPrinter::isText);
     }
 
     /** The printed text, for callers with no alignment to apply. */
@@ -334,31 +360,6 @@ public final class DocPrinter {
         }
     }
 
-    /** Whether the doc ends in a braced body, which only punctuation, such as a comma, may follow. */
-    private static boolean endsInBracedBody(Doc doc) {
-        return switch (doc) {
-            case Doc.Rebase ignored -> true;
-            case Doc.Concat concat -> {
-                List<Doc> parts = concat.parts();
-                int last = parts.size() - 1;
-                while (last >= 0 && isText(parts.get(last))) {
-                    last--;
-                }
-                yield last >= 0 && endsInBracedBody(parts.get(last));
-            }
-            case Doc.Group group -> endsInBracedBody(group.content());
-            case Doc.Fluid fluid -> endsInBracedBody(fluid.content());
-            case Doc.Indent indent -> endsInBracedBody(indent.content());
-            case Doc.IndentIfBreak indent -> endsInBracedBody(indent.content());
-            default -> false;
-        };
-    }
-
-    private static boolean isText(Doc doc) {
-        return doc instanceof Doc.Text ||
-            doc instanceof Doc.Concat concat && concat.parts().stream().allMatch(DocPrinter::isText);
-    }
-
     /**
      * Whether {@code next}, printed flat after {@code lead}, reaches a fluid before the line runs out.
      * The fluid can take the part's break later, so the part may join this line as far as it.
@@ -497,7 +498,11 @@ public final class DocPrinter {
                 case Doc.Rebase rebase -> queue.push(new Command(command.indent(), mode, rebase.content()));
                 case Doc.LineIndent indent -> queue.push(new Command(command.indent(), mode, indent.content()));
                 case Doc.IfBreak ifBreak ->
-                    queue.push(new Command(command.indent(), mode, mode == Mode.BREAK ? ifBreak.broken() : ifBreak.flat()));
+                    queue.push(new Command(
+                        command.indent(),
+                        mode,
+                        mode == Mode.BREAK ? ifBreak.broken() : ifBreak.flat()
+                    ));
                 case Doc.LineSuffix suffix -> lineEnded |= DocBreaks.forcesBreak(suffix.content());
                 case Doc.BreakParent ignored -> {
                     // Break propagation happens before printing.
