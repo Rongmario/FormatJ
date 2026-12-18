@@ -281,7 +281,7 @@ abstract class ExpressionEmitter extends EmitSupport {
         boolean hugOpen = is(open, "(") && !rule(WrappingRules.BREAK_AFTER_OPEN_PAREN) && !keepOpenBreak;
         if (hugOpen && !keepRows && policy != WrapPolicy.NEVER && elements.size() > 1) {
             // A first element whose first line cannot follow the parenthesis starts the next line instead.
-            elements.set(0, Doc.leadingFluid(0, false, elements.getFirst()));
+            elements.set(0, Doc.fluid(0, false, elements.getFirst(), Doc.Lead.ALWAYS));
         }
 
         Doc separator = rule(SpacingRules.AFTER_COMMA) ? Doc.line() : Doc.softLine();
@@ -884,7 +884,9 @@ abstract class ExpressionEmitter extends EmitSupport {
         }
         // The body leaves the arrow's line only when its own first line cannot fit there, so an inner
         // lambda breaks before an outer one has to.
-        return Doc.concat(parameters, spaceIf(spaced), arrow, Doc.leadingFluid(continuation(), spaced, body));
+        // A lambda that fits whole on a line of its own moves there rather than breaking at its arrow.
+        Doc fluid = Doc.fluid(continuation(), spaced, body, Doc.Lead.UNLESS_PART_FITS_BELOW);
+        return Doc.concat(parameters, spaceIf(spaced), arrow, fluid);
     }
 
     protected Doc emitLambdaParameters(GreenNode node) {

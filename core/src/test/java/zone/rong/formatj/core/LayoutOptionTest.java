@@ -963,7 +963,7 @@ class LayoutOptionTest {
     }
 
     @Test
-    void anInnerLambdaBreaksAfterItsArrowBeforeAnOuterOne() {
+    void anInnerLambdaMovesToALineOfItsOwnBeforeAnOuterOneBreaks() {
         String source = """
                 class A {
 
@@ -982,11 +982,34 @@ class LayoutOptionTest {
         String formatted = format(source, style);
 
         assertTrue(
-            formatted.contains("code.forEach((type, biomes) -> biomes.forEach(entries.computeIfAbsent(type, _ ->\n"),
+            formatted.contains("code.forEach((type, biomes) -> biomes.forEach(entries.computeIfAbsent(type,\n"),
             formatted
         );
-        assertTrue(formatted.contains("defaultEntryForTheBiomeLabelsInThisStamp)::add));"), formatted);
+        assertTrue(formatted.contains("_ -> defaultEntryForTheBiomeLabelsInThisStamp)::add));"), formatted);
         assertTrue(formatted.lines().allMatch(line -> line.length() <= 120), formatted);
+        assertEquals(formatted, format(formatted, style));
+    }
+
+    @Test
+    void aLambdaThatCannotFitWholeBelowStillBreaksAtItsArrow() {
+        String source = """
+                class A {
+
+                    void f() {
+                        code.forEach((type, biomes) -> biomes.forEach(entries.computeIfAbsent(type, _ -> aVeryLongDefaultEntryForTheBiomeLabelsInThisStampThatCannotFitOnAContinuationLineOfItsOwnAtAll)::add));
+                    }
+
+                }
+                """;
+        Consumer<StyleBuilder> style = builder -> builder.set(WrappingRules.METHOD_ARGUMENTS, WrapPolicy.WRAP_IF_LONG)
+            .set(WrappingRules.BREAK_AFTER_OPEN_PAREN, false)
+            .set(WrappingRules.CLOSING_DELIMITER, ClosingDelimiter.ATTACHED)
+            .set(WrappingRules.LAMBDA_EXPRESSION_ON_ARROW_LINE, false)
+            .set(WrappingRules.METHOD_REFERENCE, WrapPolicy.NEVER);
+
+        String formatted = format(source, style);
+
+        assertTrue(formatted.contains("computeIfAbsent(type, _ ->\n"), formatted);
         assertEquals(formatted, format(formatted, style));
     }
 
@@ -1024,7 +1047,7 @@ class LayoutOptionTest {
                 """),
             formatted
         );
-        assertTrue(formatted.contains("computeIfAbsent(type, _ ->\n                defaultEntry"), formatted);
+        assertTrue(formatted.contains("computeIfAbsent(type,\n                _ -> defaultEntry"), formatted);
         assertEquals(formatted, format(formatted, style));
     }
 

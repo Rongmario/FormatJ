@@ -30,7 +30,7 @@ public final class DocPrinter {
     private final boolean trimTrailingWhitespace;
     private final boolean indentBlankLines;
     private final boolean fromLineStart;
-    private boolean stoppedAtFluid;
+    private Doc.Fluid stoppedAt;
 
     /**
      * @param maxWidth columns a line may occupy before groups must break
@@ -316,7 +316,7 @@ public final class DocPrinter {
         // no remaining element to break before it is measured the way the last part is.
         boolean pairFits = !multiline &&
             (fitsWithDelimiter(pair, parts.get(2), remaining, indent, afterPair, false, parts.size() <= 3) ||
-                fitsUpToFluid(Doc.concat(content, separator), parts.get(2), remaining));
+                fitsUpToFluid(Doc.concat(content, separator), parts.get(2), remaining, indent, afterPair));
 
         commands.push(new Command(indent, mode, Doc.fill(rest)));
         if (pairFits) {
@@ -363,11 +363,15 @@ public final class DocPrinter {
      * Whether {@code next}, printed flat after {@code lead}, reaches a fluid before the line runs out.
      * The fluid can take the part's break later, so the part may join this line as far as it.
      */
-    private boolean fitsUpToFluid(Doc lead, Doc next, int remaining) {
+    private boolean fitsUpToFluid(Doc lead, Doc next, int remaining, int indent, Deque<Command> after) {
         Deque<Command> rest = new ArrayDeque<>();
         rest.push(new Command(FLUID_ENDS, Mode.FLAT, next));
-        stoppedAtFluid = false;
-        return fits(lead, Mode.FLAT, remaining, rest, false, false) && stoppedAtFluid;
+        stoppedAt = null;
+        if (!fits(lead, Mode.FLAT, remaining, rest, false, false) || stoppedAt == null) {
+            return false;
+        }
+        // Only a part that prints on one line can move below whole; one with a body of lines stays.
+        return stoppedAt.lead() == Doc.Lead.ALWAYS || !fits(next, Mode.FLAT, maxWidth - indent, after, false, true);
     }
 
     /**
@@ -465,8 +469,8 @@ public final class DocPrinter {
                 case Doc.Concat concat -> pushReversed(queue, concat.parts(), command.indent(), mode);
                 case Doc.Fill fill -> pushReversed(queue, fill.parts(), command.indent(), mode);
                 case Doc.Fluid fluid -> {
-                    if (command.indent() == FLUID_ENDS && fluid.leads()) {
-                        stoppedAtFluid = true;
+                    if (command.indent() == FLUID_ENDS && fluid.lead() != Doc.Lead.NONE) {
+                        stoppedAt = fluid;
                         return true;
                     }
                     if (mode != Mode.FLAT) {
