@@ -23,6 +23,12 @@ public final class IndentRules {
         "Columns added to a wrapped continuation line"
     );
 
+    public static final Option<Boolean> FROM_LINE_START = Option.ofBoolean(
+        "indent.from-line-start",
+        false,
+        "Count a wrapped line's indent from the start of the line its construct opens on"
+    );
+
     public static final Option<Integer> CHAINED_CALL = Option.ofInt(
         "indent.chained-call",
         CONTINUATION,

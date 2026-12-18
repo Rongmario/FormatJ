@@ -81,6 +81,10 @@ public final class DocBreaks {
                 Rewritten content = rewrite(indent.content());
                 yield new Rewritten(Doc.indentIfBreak(indent.columns(), content.doc()), content.forcesBreak());
             }
+            case Doc.Rebase rebase -> {
+                Rewritten content = rewrite(rebase.content());
+                yield new Rewritten(Doc.rebase(content.doc()), content.forcesBreak());
+            }
             case Doc.Align align -> {
                 Rewritten content = rewrite(align.content());
                 yield new Rewritten(Doc.align(content.doc()), content.forcesBreak());

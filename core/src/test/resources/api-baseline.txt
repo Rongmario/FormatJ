@@ -395,6 +395,7 @@ TYPE public final class zone.rong.formatj.api.rules.ImportRules
   FIELD public static final zone.rong.formatj.api.Option<zone.rong.formatj.api.rules.StaticImportPlacement> zone.rong.formatj.api.rules.ImportRules.STATIC_PLACEMENT
 TYPE public final class zone.rong.formatj.api.rules.IndentRules
   FIELD public static final zone.rong.formatj.api.Option<java.lang.Boolean> zone.rong.formatj.api.rules.IndentRules.BLANK_LINES
+  FIELD public static final zone.rong.formatj.api.Option<java.lang.Boolean> zone.rong.formatj.api.rules.IndentRules.FROM_LINE_START
   FIELD public static final zone.rong.formatj.api.Option<java.lang.Boolean> zone.rong.formatj.api.rules.IndentRules.SWITCH_CASE_BODY
   FIELD public static final zone.rong.formatj.api.Option<java.lang.Boolean> zone.rong.formatj.api.rules.IndentRules.SWITCH_CASE_LABELS
   FIELD public static final zone.rong.formatj.api.Option<java.lang.Boolean> zone.rong.formatj.api.rules.IndentRules.USE_TABS

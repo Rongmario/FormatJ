@@ -402,7 +402,8 @@ public final class DefaultFormatter implements Formatter {
             style.get(FileRules.TAB_WIDTH),
             separator,
             style.get(FileRules.TRIM_TRAILING_WHITESPACE),
-            style.get(IndentRules.BLANK_LINES)
+            style.get(IndentRules.BLANK_LINES),
+            style.get(IndentRules.FROM_LINE_START)
         );
     }
 

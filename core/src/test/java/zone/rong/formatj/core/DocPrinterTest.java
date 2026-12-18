@@ -97,7 +97,7 @@ class DocPrinterTest {
             Doc.hardLine(),
             Doc.text("}")
         ));
-        assertEquals("{\n\tx\n}", new DocPrinter(80, true, 4, "\n", true, false).print(document));
+        assertEquals("{\n\tx\n}", new DocPrinter(80, true, 4, "\n", true, false, false).print(document));
     }
 
     @Test

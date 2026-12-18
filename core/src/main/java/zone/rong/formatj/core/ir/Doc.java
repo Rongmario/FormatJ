@@ -81,6 +81,11 @@ public sealed interface Doc {
         return new IndentIfBreak(columns, content);
     }
 
+    /** {@code content} indented from the start of the line it opens on; see {@link Rebase}. */
+    static Doc rebase(Doc content) {
+        return new Rebase(content);
+    }
+
     static Doc align(Doc content) {
         return new Align(content);
     }
@@ -209,6 +214,12 @@ public sealed interface Doc {
      * brings belong to the statement's indentation rather than to the wrapping that never happened.
      */
     record IndentIfBreak(int columns, Doc content) implements Doc { }
+
+    /**
+     * Gives {@code content} the indent of the line it opens on, when the printer indents from line
+     * starts. A braced body opened deep in a wrapped expression then closes level with that line.
+     */
+    record Rebase(Doc content) implements Doc { }
 
     /** Indents {@code content} to the current column rather than by a fixed amount. */
     record Align(Doc content) implements Doc { }

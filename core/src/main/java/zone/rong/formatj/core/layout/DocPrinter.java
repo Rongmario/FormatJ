@@ -29,6 +29,7 @@ public final class DocPrinter {
     private final String lineSeparator;
     private final boolean trimTrailingWhitespace;
     private final boolean indentBlankLines;
+    private final boolean fromLineStart;
     private boolean stoppedAtFluid;
 
     /**
@@ -40,6 +41,8 @@ public final class DocPrinter {
      * @param indentBlankLines whether a line with nothing on it still carries its indentation. The
      *     two settings meet on exactly those lines: trimming would strip the indentation away again,
      *     so this exempts a blank line from it and leaves every other line trimmed as before.
+     * @param fromLineStart whether an indent counts from the start of the line it opens on rather than
+     *     from the indent of the construct around it
      */
     public DocPrinter(
         int maxWidth,
@@ -47,7 +50,8 @@ public final class DocPrinter {
         int tabWidth,
         String lineSeparator,
         boolean trimTrailingWhitespace,
-        boolean indentBlankLines
+        boolean indentBlankLines,
+        boolean fromLineStart
     ) {
         this.maxWidth = maxWidth;
         this.useTabs = useTabs;
@@ -55,11 +59,12 @@ public final class DocPrinter {
         this.lineSeparator = lineSeparator;
         this.trimTrailingWhitespace = trimTrailingWhitespace;
         this.indentBlankLines = indentBlankLines;
+        this.fromLineStart = fromLineStart;
     }
 
     /** A printer indenting with spaces and ending lines with a newline. */
     public static DocPrinter ofSpaces(int maxWidth) {
-        return new DocPrinter(maxWidth, false, 4, "\n", true, false);
+        return new DocPrinter(maxWidth, false, 4, "\n", true, false, false);
     }
 
     private static void pushReversed(Deque<Command> commands, List<Doc> parts, int indent, Mode mode) {
@@ -103,6 +108,7 @@ public final class DocPrinter {
         Deque<Command> commands = new ArrayDeque<>();
         commands.push(new Command(0, Mode.BREAK, prepared));
         int column = 0;
+        int lineIndent = 0;
         boolean preserveTrailingWhitespace = false;
 
         while (!commands.isEmpty() || !lineSuffixes.isEmpty()) {
@@ -120,6 +126,8 @@ public final class DocPrinter {
             Doc doc = command.doc();
             int indent = command.indent();
             Mode mode = command.mode();
+            // Where a nested indent counts from: constructs opened on one line share that line's indent.
+            int base = fromLineStart ? Math.min(indent, lineIndent) : indent;
 
             switch (doc) {
                 case Doc.Text text -> {
@@ -142,23 +150,25 @@ public final class DocPrinter {
                     }
                 }
                 case Doc.Concat concat -> pushReversed(commands, concat.parts(), indent, mode);
-                case Doc.Indent nested -> commands.push(new Command(indent + nested.columns(), mode, nested.content()));
+                case Doc.Indent nested -> commands.push(new Command(base + nested.columns(), mode, nested.content()));
                 case Doc.IndentIfBreak nested ->
                     commands.push(new Command(
-                        mode == Mode.BREAK ? indent + nested.columns() : indent,
+                        mode == Mode.BREAK ? base + nested.columns() : indent,
                         mode,
                         nested.content()
                     ));
+                case Doc.Rebase rebase -> commands.push(new Command(base, mode, rebase.content()));
                 case Doc.Align align -> commands.push(new Command(column, mode, align.content()));
-                case Doc.LineIndent lineIndent -> {
+                case Doc.LineIndent absolute -> {
                     if (lineIsAllWhitespace(out)) {
                         int start = out.lastIndexOf(lineSeparator);
                         int lineStart = start < 0 ? 0 : start + lineSeparator.length();
                         out.setLength(lineStart);
-                        out.append(indentation(lineIndent.columns()));
-                        column = lineIndent.columns();
+                        out.append(indentation(absolute.columns()));
+                        column = absolute.columns();
+                        lineIndent = absolute.columns();
                     }
-                    commands.push(new Command(lineIndent.columns(), mode, lineIndent.content()));
+                    commands.push(new Command(absolute.columns(), mode, absolute.content()));
                 }
                 case Doc.Group group -> {
                     boolean always = group.kind() == Doc.GroupKind.ALWAYS;
@@ -181,8 +191,8 @@ public final class DocPrinter {
                         commands.push(new Command(indent, mode, fluid.content()));
                         commands.push(new Command(indent, Mode.FLAT, fluid.separator()));
                     } else {
-                        commands.push(new Command(indent + fluid.columns(), Mode.BREAK, fluid.content()));
-                        commands.push(new Command(indent + fluid.columns(), Mode.BREAK, fluid.separator()));
+                        commands.push(new Command(base + fluid.columns(), Mode.BREAK, fluid.content()));
+                        commands.push(new Command(base + fluid.columns(), Mode.BREAK, fluid.separator()));
                     }
                 }
                 case Doc.Fill fill -> printFill(commands, fill.parts(), indent, mode, maxWidth - column);
@@ -226,6 +236,7 @@ public final class DocPrinter {
                     }
                     out.append(lineSeparator).append(indentation(indent));
                     column = indent;
+                    lineIndent = indent;
                     preserveTrailingWhitespace = false;
                 }
             }
@@ -315,9 +326,37 @@ public final class DocPrinter {
             commands.push(new Command(indent, Mode.BREAK, separator));
             commands.push(new Command(indent, Mode.FLAT, content));
         } else {
-            commands.push(new Command(indent, Mode.BREAK, separator));
+            // Indenting from line starts, a part that ends in a braced body closes level with the line
+            // it opened on, so the next part may follow the closing brace when it fits there.
+            boolean afterBrace = fromLineStart && multiline && endsInBracedBody(content);
+            commands.push(new Command(indent, Mode.BREAK, afterBrace ? Doc.group(separator) : separator));
             commands.push(new Command(indent, Mode.BREAK, content));
         }
+    }
+
+    /** Whether the doc ends in a braced body, which only punctuation, such as a comma, may follow. */
+    private static boolean endsInBracedBody(Doc doc) {
+        return switch (doc) {
+            case Doc.Rebase ignored -> true;
+            case Doc.Concat concat -> {
+                List<Doc> parts = concat.parts();
+                int last = parts.size() - 1;
+                while (last >= 0 && isText(parts.get(last))) {
+                    last--;
+                }
+                yield last >= 0 && endsInBracedBody(parts.get(last));
+            }
+            case Doc.Group group -> endsInBracedBody(group.content());
+            case Doc.Fluid fluid -> endsInBracedBody(fluid.content());
+            case Doc.Indent indent -> endsInBracedBody(indent.content());
+            case Doc.IndentIfBreak indent -> endsInBracedBody(indent.content());
+            default -> false;
+        };
+    }
+
+    private static boolean isText(Doc doc) {
+        return doc instanceof Doc.Text ||
+            doc instanceof Doc.Concat concat && concat.parts().stream().allMatch(DocPrinter::isText);
     }
 
     /**
@@ -451,6 +490,7 @@ public final class DocPrinter {
                 // Indentation has no width on the line being measured: it is spent after a break.
                 case Doc.IndentIfBreak indent -> queue.push(new Command(command.indent(), mode, indent.content()));
                 case Doc.Align align -> queue.push(new Command(command.indent(), mode, align.content()));
+                case Doc.Rebase rebase -> queue.push(new Command(command.indent(), mode, rebase.content()));
                 case Doc.LineIndent indent -> queue.push(new Command(command.indent(), mode, indent.content()));
                 case Doc.IfBreak ifBreak ->
                     queue.push(new Command(command.indent(), mode, mode == Mode.BREAK ? ifBreak.broken() : ifBreak.flat()));

@@ -221,7 +221,7 @@ abstract class StatementEmitter extends ExpressionEmitter {
             parts.add(lineBreaks(edgeBlankLines(close, blankLinesBeforeClose - afterFold)));
             parts.add(commentsBefore(close));
             Doc contents = Doc.indent(indentSize(), Doc.concat(parts));
-            return Doc.concat(emit(open), contents, lineBreaks(afterFold), closeBrace(close));
+            return Doc.rebase(Doc.concat(emit(open), contents, lineBreaks(afterFold), closeBrace(close)));
         }
         Doc contents = Doc.indent(indentSize(), Doc.concat(parts));
         Doc closing = Doc.concat(
@@ -229,7 +229,7 @@ abstract class StatementEmitter extends ExpressionEmitter {
             emit(close)
         );
         Doc braced = Doc.concat(emit(open), contents, closing);
-        return inline ? Doc.group(braced) : braced;
+        return Doc.rebase(inline ? Doc.group(braced) : braced);
     }
 
     /** One child of a braced body. Override to pass neighbour context into a layout rule. */

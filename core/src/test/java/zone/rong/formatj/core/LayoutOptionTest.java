@@ -20,6 +20,7 @@ import zone.rong.formatj.api.rules.ChainPolicy;
 import zone.rong.formatj.api.rules.ClosingDelimiter;
 import zone.rong.formatj.api.rules.EmptyBodyStyle;
 import zone.rong.formatj.api.rules.FileRules;
+import zone.rong.formatj.api.rules.IndentRules;
 import zone.rong.formatj.api.rules.LineEnding;
 import zone.rong.formatj.api.rules.MemberOrder;
 import zone.rong.formatj.api.rules.MemberRules;
@@ -986,6 +987,44 @@ class LayoutOptionTest {
         );
         assertTrue(formatted.contains("defaultEntryForTheBiomeLabelsInThisStamp)::add));"), formatted);
         assertTrue(formatted.lines().allMatch(line -> line.length() <= 120), formatted);
+        assertEquals(formatted, format(formatted, style));
+    }
+
+    @Test
+    void anIndentCanCountFromTheStartOfTheLineItsConstructOpensOn() {
+        String source = """
+                class A {
+
+                    void f() {
+                        shapes.put(internal, CompletableFuture.supplyAsync(() -> {
+                            ClassInfo shape = read();
+                            return shape;
+                        }, SHAPING));
+                        code.forEach((type, biomes) -> biomes.forEach(entries.computeIfAbsent(type, _ -> defaultEntryForTheBiomeLabelsInThisStamp)::add));
+                    }
+
+                }
+                """;
+        Consumer<StyleBuilder> style = builder -> builder.set(WrappingRules.METHOD_ARGUMENTS, WrapPolicy.WRAP_IF_LONG)
+            .set(WrappingRules.BREAK_AFTER_OPEN_PAREN, false)
+            .set(WrappingRules.CLOSING_DELIMITER, ClosingDelimiter.ATTACHED)
+            .set(WrappingRules.LAMBDA_EXPRESSION_ON_ARROW_LINE, false)
+            .set(WrappingRules.METHOD_REFERENCE, WrapPolicy.NEVER)
+            .set(IndentRules.CONTINUATION, 8)
+            .set(IndentRules.FROM_LINE_START, true);
+
+        String formatted = format(source, style);
+
+        assertTrue(
+            formatted.contains("""
+                        shapes.put(internal, CompletableFuture.supplyAsync(() -> {
+                            ClassInfo shape = read();
+                            return shape;
+                        }, SHAPING));
+                """),
+            formatted
+        );
+        assertTrue(formatted.contains("computeIfAbsent(type, _ ->\n                defaultEntry"), formatted);
         assertEquals(formatted, format(formatted, style));
     }
 
