@@ -403,12 +403,14 @@ public final class DocPrinter {
                     queue.push(new Command(0, mode, fluid.content()));
                     queue.push(new Command(0, mode, fluid.separator()));
                 }
+                // Only what follows the document can be hugged. A group there decides for itself when
+                // printed, as it would in broken content, so its first line may end the measurement.
                 case Doc.Group group ->
                     queue.push(new Command(
                         0,
-                        group.kind() == Doc.GroupKind.ALWAYS
-                            ? Mode.BREAK
-                            : group.kind() == Doc.GroupKind.FORCED_FLAT ? Mode.FLAT : mode,
+                        group.kind() == Doc.GroupKind.FORCED_FLAT
+                            ? Mode.FLAT
+                            : group.kind() == Doc.GroupKind.ALWAYS || mode == Mode.HUG ? Mode.BREAK : mode,
                         group.content()
                     ));
                 case Doc.Indent indent -> queue.push(new Command(0, mode, indent.content()));

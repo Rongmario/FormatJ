@@ -706,6 +706,27 @@ class LayoutOptionTest {
     }
 
     @Test
+    void aCaseInsideAHuggedLambdaMovesItsBodyBeforeBreakingItsGuard() {
+        String source = """
+                class A {
+
+                    void f() {
+                        transform(body, (code, instruction) -> {
+                            switch (instruction) {
+                                case InvokeInstruction invoke when invoke.owner().asInternalName().equals(UNPACKER) ->
+                                    code.invokeinterface(COMMONS_UNPACKER, invoke.name().stringValue(), invoke.type());
+                                default -> code.with(instruction);
+                            }
+                        });
+                    }
+
+                }
+                """;
+
+        assertEquals(source, format(source, style -> { }));
+    }
+
+    @Test
     void tryResourcesCanBeForcedToChopDown() {
         String source = "class A {\n    void f() {\n        try (X x = open()) {\n            g();\n        }\n" +
             "    }\n}\n";
