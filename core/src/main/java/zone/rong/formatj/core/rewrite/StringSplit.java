@@ -72,7 +72,8 @@ public final class StringSplit {
 
     /**
      * A literal's lexeme cut after spaces and {@code \n} escapes into pieces of at most {@code budget}
-     * characters each, quotes included. A word longer than the budget is a piece of its own.
+     * characters each, quotes included. A word longer than the budget is a piece of its own, so a
+     * literal without spaces, such as a pattern or a character set, stays whole.
      *
      * @param cuts offsets into the content where a word also ends, as where the author ended a literal
      */
@@ -86,7 +87,10 @@ public final class StringSplit {
             i += unit;
             boolean space = unit == 1 && content.charAt(i - 1) == ' ';
             boolean newline = unit == 2 && content.charAt(i - 1) == 'n';
-            if (i < content.length() && (newline || space && content.charAt(i) != ' ' || cuts.contains(i))) {
+            // A run of leading spaces is not a word, so a piece is never only spaces.
+            boolean afterWord = space && i < content.length() && content.charAt(i) != ' ' &&
+                !content.substring(wordStart, i).isBlank();
+            if (i < content.length() && (newline || afterWord || cuts.contains(i))) {
                 words.add(content.substring(wordStart, i));
                 wordStart = i;
             }

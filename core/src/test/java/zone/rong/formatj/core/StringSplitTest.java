@@ -173,6 +173,17 @@ class StringSplitTest {
     }
 
     @Test
+    void leadingSpacesStayWithTheWordAfterThem() {
+        String characters = " !#$%&()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrstuvwxyz{|}~";
+        String source = "class A {\n\n    private static final String ENGLISH_CHARACTERS = \"" + characters + "\";\n\n}\n";
+
+        String formatted = format(source, Style.defaults());
+
+        assertTrue(formatted.contains("\"" + characters + "\""), formatted);
+        assertEquals(formatted, format(formatted, Style.defaults()));
+    }
+
+    @Test
     void anAnnotationKeepsItsStringsWhole() {
         String source = "class A {\n\n    @Comment(\"" + LONG + "\")\n    @Names({ \"" + LONG + "\" })\n" +
             "    boolean b;\n\n}\n";
