@@ -472,9 +472,10 @@ abstract class StatementEmitter extends ExpressionEmitter {
         }
         Doc edge = inside ? Doc.line() : Doc.softLine();
         Doc closingEdge = closesOnOwnLine(close) ? edge : spaceIf(inside);
+        Doc openingEdge = rule(WrappingRules.BREAK_AFTER_OPEN_PAREN) ? edge : spaceIf(inside);
         Doc body = Doc.concat(
             emit(open),
-            Doc.indentIfBreak(continuation(), Doc.concat(edge, resources)),
+            Doc.indentIfBreak(continuation(), Doc.concat(openingEdge, resources)),
             closingEdge,
             emit(close)
         );

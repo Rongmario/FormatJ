@@ -782,6 +782,30 @@ class LayoutOptionTest {
     }
 
     @Test
+    void tryResourcesKeepTheFirstBesideTheParenthesisWhenAsked() {
+        String source = """
+                class A {
+
+                    void f() {
+                        try (X first = openFirst(); X second = openSecond()) {
+                            g();
+                        }
+                    }
+
+                }
+                """;
+
+        String hugged = format(
+            source,
+            style -> style.set(WrappingRules.TRY_RESOURCES, WrapPolicy.CHOP_DOWN_ALWAYS)
+                .set(WrappingRules.BREAK_AFTER_OPEN_PAREN, false)
+                .set(WrappingRules.CLOSING_DELIMITER, ClosingDelimiter.ATTACHED)
+        );
+
+        assertTrue(hugged.contains("        try (X first = openFirst();\n            X second = openSecond()) {"), hugged);
+    }
+
+    @Test
     void anEnumsFirstConstantHasItsOwnBlankLineRule() {
         String source = "enum Color {\n    RED,\n    GREEN;\n\n    void f() { }\n\n}\n";
 
