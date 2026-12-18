@@ -172,7 +172,7 @@ public final class DocPrinter {
                 }
                 case Doc.Fluid fluid -> {
                     boolean spaced = fluid.separator().kind() == Doc.BreakKind.LINE;
-                    if (mode != Mode.BREAK ||
+                    if (mode == Mode.FLAT ||
                         startFits(fluid.content(), maxWidth - column - (spaced ? 1 : 0), commands)) {
                         commands.push(new Command(indent, mode, fluid.content()));
                         commands.push(new Command(indent, Mode.FLAT, fluid.separator()));
@@ -396,7 +396,7 @@ public final class DocPrinter {
                 case Doc.Concat concat -> pushReversed(queue, concat.parts(), 0, mode);
                 case Doc.Fill fill -> pushReversed(queue, fill.parts(), 0, mode);
                 case Doc.Fluid fluid -> {
-                    if (mode == Mode.BREAK) {
+                    if (mode != Mode.FLAT) {
                         // The line may end here, so everything measured so far did fit.
                         return true;
                     }
@@ -487,8 +487,8 @@ public final class DocPrinter {
         BREAK,
 
         /**
-         * A first-line group printed flat. Its own optional breaks stay flat, but nested groups are
-         * measured again, because the lines after its first forced break still have to fit.
+         * A first-line group printed flat. Its own optional breaks stay flat, but nested groups and
+         * fluids are measured again, because the lines after its first forced break still have to fit.
          */
         HUG
 

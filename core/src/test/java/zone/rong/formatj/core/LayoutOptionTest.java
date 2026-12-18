@@ -727,6 +727,22 @@ class LayoutOptionTest {
     }
 
     @Test
+    void aThrowsClauseInsideAnArgumentWrapsAsItWouldOutsideIt() {
+        String signature = "protected void decode(ChannelHandlerContext context, ByteBuf input, List<Object> output, " +
+            "int extra)";
+        String source = "class A {\n\n    void f() {\n        pipeline.addLast(\"logger\", new Decoder() {\n\n" +
+            "            " + signature +
+            "\n                throws Exception {\n                go();\n            }\n\n" +
+            "        });\n    }\n\n}\n";
+        String topLevel = "class A {\n\n    void f() {\n        class Decoder {\n\n" + "            " + signature +
+            "\n                throws Exception {\n                go();\n            }\n\n" +
+            "        }\n    }\n\n}\n";
+
+        assertEquals(topLevel, format(topLevel, style -> { }));
+        assertEquals(source, format(source, style -> { }));
+    }
+
+    @Test
     void tryResourcesCanBeForcedToChopDown() {
         String source = "class A {\n    void f() {\n        try (X x = open()) {\n            g();\n        }\n" +
             "    }\n}\n";
