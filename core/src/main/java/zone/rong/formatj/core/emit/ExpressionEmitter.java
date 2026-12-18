@@ -845,6 +845,13 @@ abstract class ExpressionEmitter extends EmitSupport {
         if (forceBreak) {
             return Doc.breakingGroup(content);
         }
+        if (hugsItsArgument(base)) {
+            // A receiver with a body of its own, such as an anonymous class, keeps its first call on
+            // its closing line. The calls after it break when that last line does not fit.
+            List<Doc> rest = parts.subList(2, parts.size());
+            Doc tail = Doc.indentIfBreak(rule(IndentRules.CHAINED_CALL), Doc.concat(rest));
+            return Doc.concat(baseDoc, linkDocs.getFirst(), Doc.group(tail));
+        }
         if (policy == ChainPolicy.BREAK_ALL_WHEN_TOO_LONG) {
             return Doc.firstLineGroup(content);
         }

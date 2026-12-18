@@ -1029,6 +1029,33 @@ class LayoutOptionTest {
     }
 
     @Test
+    void callsAfterAnAnonymousClassBreakWhenItsLastLineDoesNotFit() {
+        String source = """
+                class A {
+
+                    void f() {
+                        Item test = new Item() {
+                            void use() { }
+                        }.setRegistryName(MODID, "item_test").setTranslationKey(MODID + ".item_test").setCreativeTab(CreativeTabs.TOOLS);
+                    }
+
+                }
+                """;
+
+        String formatted = format(source, style -> { });
+
+        assertTrue(
+            formatted.contains("""
+                        }.setRegistryName(MODID, "item_test")
+                            .setTranslationKey(MODID + ".item_test")
+                            .setCreativeTab(CreativeTabs.TOOLS);
+                """),
+            formatted
+        );
+        assertEquals(formatted, format(formatted, style -> { }));
+    }
+
+    @Test
     void aFirstArgumentThatCannotFollowItsParenthesisStartsTheNextLine() {
         String source = "class A {\n    void f() {\n        callWithALongName(aVeryLongFirstArgument, b);\n" +
             "    }\n}\n";
