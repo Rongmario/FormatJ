@@ -2,6 +2,7 @@ package zone.rong.formatj.core.rewrite;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,6 +28,10 @@ import zone.rong.formatj.core.lexer.TokenKind;
  * budget, never by cutting a piece further. Pieces that land on one line are joined again, which always
  * fits because the joined line is shorter.
  *
+ * <p>Literals the author already joined with {@code +} split as one string once any of them is too
+ * long, so the pieces fill each line instead of leaving the short tail of one literal on a line of its
+ * own.
+ *
  * <p>The pieces are built into the same left-leaning chain the parser makes of {@code a + b + c}, so
  * the reprinted file parses back to the tree that printed it.
  */
@@ -37,7 +42,11 @@ public final class StringSplit {
 
     // Every piece, including the literals not yet split, mapped to the original literal's position.
     private final Map<GreenNode.Leaf, Integer> origin = new IdentityHashMap<>();
-    private final Map<Integer, String> split = new LinkedHashMap<>();
+    private final Map<Integer, List<String>> split = new LinkedHashMap<>();
+    // Literals joined by + into the run that starts at the mapped position, which splits as one string.
+    private final Map<Integer, Integer> runHead = new LinkedHashMap<>();
+    private final Map<Integer, List<String>> runTokens = new LinkedHashMap<>();
+    private GreenNode runsOf;
     private final Map<Integer, Integer> budgets = new LinkedHashMap<>();
     private final Map<Integer, List<String>> chosen = new LinkedHashMap<>();
 
@@ -64,8 +73,10 @@ public final class StringSplit {
     /**
      * A literal's lexeme cut after spaces and {@code \n} escapes into pieces of at most {@code budget}
      * characters each, quotes included. A word longer than the budget is a piece of its own.
+     *
+     * @param cuts offsets into the content where a word also ends, as where the author ended a literal
      */
-    static List<String> pieces(String lexeme, int budget) {
+    static List<String> pieces(String lexeme, int budget, Set<Integer> cuts) {
         String content = lexeme.substring(1, lexeme.length() - 1);
         List<String> words = new ArrayList<>();
         int wordStart = 0;
@@ -75,7 +86,7 @@ public final class StringSplit {
             i += unit;
             boolean space = unit == 1 && content.charAt(i - 1) == ' ';
             boolean newline = unit == 2 && content.charAt(i - 1) == 'n';
-            if (i < content.length() && (newline || space && content.charAt(i) != ' ')) {
+            if (i < content.length() && (newline || space && content.charAt(i) != ' ' || cuts.contains(i))) {
                 words.add(content.substring(wordStart, i));
                 wordStart = i;
             }
@@ -216,6 +227,10 @@ public final class StringSplit {
             }
         }
         Set<GreenNode.Leaf> eligible = splittable(current);
+        if (runsOf != base) {
+            runsOf = base;
+            findRuns(base, splittable(base));
+        }
         List<String> lines = printed.lines().toList();
 
         // Per original literal, the narrowest budget any of its pieces asks for, and the line of each piece.
@@ -235,6 +250,7 @@ public final class StringSplit {
             if (!eligible.contains(leaf) || position == null || Synthetic.carriesComments(leaf)) {
                 continue;
             }
+            position = runHead.getOrDefault(position, position);
             pieceLines.computeIfAbsent(position, key -> new ArrayList<>()).add(token.line());
             String line = lines.get(token.line() - 1);
             int start = visualColumn(line, token.column() - 1);
@@ -256,12 +272,26 @@ public final class StringSplit {
                 lexemes.put(position, leaf.lexeme());
             }
         }
+        runTokens.forEach((head, tokens) -> {
+            StringBuilder joined = new StringBuilder("\"");
+            for (int i = 0; i < tokens.size(); i += 2) {
+                joined.append(tokens.get(i), 1, tokens.get(i).length() - 1);
+            }
+            lexemes.put(head, joined.append('"').toString());
+        });
         boolean changed = false;
         for (Map.Entry<Integer, Integer> entry : wanted.entrySet()) {
             Integer previous = budgets.get(entry.getKey());
             if (previous == null || entry.getValue() < previous) {
                 budgets.put(entry.getKey(), entry.getValue());
-                chosen.put(entry.getKey(), pieces(lexemes.get(entry.getKey()), entry.getValue()));
+                List<String> tokens = runTokens.getOrDefault(entry.getKey(), List.of());
+                Set<Integer> cuts = new HashSet<>();
+                int offset = 0;
+                for (int i = 0; i + 2 < tokens.size(); i += 2) {
+                    offset += tokens.get(i).length() - 2;
+                    cuts.add(offset);
+                }
+                chosen.put(entry.getKey(), pieces(lexemes.get(entry.getKey()), entry.getValue(), cuts));
                 changed = true;
             }
         }
@@ -281,13 +311,20 @@ public final class StringSplit {
         }
 
         Map<GreenNode.Leaf, List<String>> pieces = new IdentityHashMap<>();
+        Set<GreenNode.Leaf> joined = Collections.newSetFromMap(new IdentityHashMap<>());
         for (GreenNode.Leaf leaf : ProgramTokens.leaves(base)) {
-            List<String> cut = chosen.get(origin.get(leaf));
-            if (cut != null && cut.size() > 1) {
+            Integer position = origin.get(leaf);
+            Integer head = runHead.get(position);
+            if (head != null && chosen.containsKey(head)) {
+                joined.add(leaf);
+                continue;
+            }
+            List<String> cut = chosen.get(position);
+            if (cut != null && (cut.size() > 1 || runTokens.containsKey(position))) {
                 pieces.put(leaf, cut);
             }
         }
-        return rebuild(base, pieces);
+        return rebuild(base, pieces, joined);
     }
 
     /** One edit per split literal, from its original lexeme to the pieces {@code tree} now holds. */
@@ -304,16 +341,62 @@ public final class StringSplit {
             }
         }
         List<TokenEdit> edits = new ArrayList<>();
-        inserted.values().removeIf(tokens -> tokens.size() == 1);
+        inserted.entrySet().removeIf(entry -> entry.getValue().equals(split.get(entry.getKey())));
         inserted.forEach((position, tokens) -> edits.add(new TokenEdit(
             WrappingRules.SPLIT_LONG_STRINGS,
             "split a long string literal",
             position,
-            List.of(split.get(position)),
+            split.get(position),
             tokens,
             TokenEdit.Bias.INNERMOST_FIRST
         )));
         return edits;
+    }
+
+    /**
+     * Links each literal that follows another across a {@code +} to the first literal of their run.
+     * Only literals whose tokens sit side by side in the original program join, so the run is one
+     * stretch of tokens an edit can replace.
+     */
+    private void findRuns(GreenNode node, Set<GreenNode.Leaf> eligible) {
+        if (node instanceof GreenNode.Leaf || node.kind().isVerbatim()) {
+            return;
+        }
+        for (GreenNode child : node.children()) {
+            findRuns(child, eligible);
+        }
+        if (node.kind() != SyntaxKind.BINARY_EXPRESSION || !isPlus(node)) {
+            return;
+        }
+        GreenNode left = node.children().getFirst();
+        GreenNode.Leaf previous = stringLiteral(left) != null
+            ? stringLiteral(left)
+            : left.kind() == SyntaxKind.BINARY_EXPRESSION && isPlus(left) ? stringLiteral(left.children().get(2)) : null;
+        GreenNode.Leaf next = stringLiteral(node.children().get(2));
+        Integer from = origin.get(previous);
+        Integer to = origin.get(next);
+        if (from == null || to == null || to != from + 2 || !eligible.contains(previous) || !eligible.contains(next) ||
+            Synthetic.carriesComments(previous) || Synthetic.carriesComments(next) ||
+            Synthetic.carriesComments(node.children().get(1)) || endsInOctalEscape(previous.lexeme()) &&
+            next.lexeme().length() > 2 && next.lexeme().charAt(1) >= '0' && next.lexeme().charAt(1) <= '7') {
+            return;
+        }
+        int head = runHead.getOrDefault(from, from);
+        runHead.put(to, head);
+        List<String> tokens = runTokens.computeIfAbsent(head, key -> new ArrayList<>(List.of(previous.lexeme())));
+        tokens.add("+");
+        tokens.add(next.lexeme());
+    }
+
+    /** Whether the literal ends in an octal escape that a following digit would extend. */
+    private static boolean endsInOctalEscape(String lexeme) {
+        String content = lexeme.substring(1, lexeme.length() - 1);
+        int last = -1;
+        for (int i = 0; i < content.length(); i += escapeLength(content, i)) {
+            last = i;
+        }
+        return last >= 0 && content.charAt(last) == '\\' && content.length() > last + 1 &&
+            content.charAt(last + 1) >= '0' && content.charAt(last + 1) <= '7';
     }
 
     private int visualColumn(String line, int index) {
@@ -324,7 +407,7 @@ public final class StringSplit {
         return column;
     }
 
-    private GreenNode rebuild(GreenNode node, Map<GreenNode.Leaf, List<String>> pieces) {
+    private GreenNode rebuild(GreenNode node, Map<GreenNode.Leaf, List<String>> pieces, Set<GreenNode.Leaf> joined) {
         if (node instanceof GreenNode.Leaf || node.kind().isVerbatim()) {
             return node;
         }
@@ -332,7 +415,7 @@ public final class StringSplit {
         boolean changed = false;
         for (int i = 0; i < children.size(); i++) {
             GreenNode child = children.get(i);
-            GreenNode rebuilt = rebuild(child, pieces);
+            GreenNode rebuilt = rebuild(child, pieces, joined);
             GreenNode.Leaf literal = stringLiteral(child);
             boolean rightOperand = node.kind() == SyntaxKind.BINARY_EXPRESSION && i == 2;
             if (literal != null && pieces.containsKey(literal) && !rightOperand) {
@@ -343,6 +426,10 @@ public final class StringSplit {
             children.set(i, rebuilt);
         }
         GreenNode.Leaf right = node.kind() == SyntaxKind.BINARY_EXPRESSION ? stringLiteral(children.get(2)) : null;
+        if (right != null && joined.contains(right)) {
+            // The run's head already holds this literal's text.
+            return children.getFirst();
+        }
         if (right != null && pieces.containsKey(right)) {
             // The parser leans a run of + to the left, so the pieces extend the run rather than nest.
             List<GreenNode> literals = literals(right, pieces.get(right));
@@ -354,7 +441,7 @@ public final class StringSplit {
     /** The pieces as literal expressions, the first keeping the leading trivia and the last the trailing. */
     private List<GreenNode> literals(GreenNode.Leaf leaf, List<String> lexemes) {
         Integer position = origin.get(leaf);
-        split.putIfAbsent(position, leaf.lexeme());
+        split.putIfAbsent(position, runTokens.getOrDefault(position, List.of(leaf.lexeme())));
         SyntaxToken token = leaf.token();
         List<GreenNode> literals = new ArrayList<>();
         for (int i = 0; i < lexemes.size(); i++) {

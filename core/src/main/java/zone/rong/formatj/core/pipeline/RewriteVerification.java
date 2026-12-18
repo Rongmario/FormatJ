@@ -476,35 +476,45 @@ public final class RewriteVerification {
     }
 
     /**
-     * The split rule may replace one string literal with a concatenation of literals that denote the
-     * same string, and only where {@code +} cannot bind to anything around it.
+     * The split rule may replace one string literal, or a run of them joined by {@code +}, with a
+     * concatenation of literals that denote the same string, and only where {@code +} cannot bind to
+     * anything around it.
      */
     private static String checkStringSplitLaw(TokenEdit edit, GreenNode before) {
         String key = edit.authority().key();
         List<String> inserted = edit.inserted();
-        if (edit.removed().size() != 1 || inserted.size() < 3 || inserted.size() % 2 == 0) {
-            return key + " may only replace one literal with a concatenation";
+        List<String> removed = edit.removed();
+        if (removed.size() % 2 == 0 || inserted.size() % 2 == 0 || removed.equals(inserted)) {
+            return key + " may only replace one concatenation of literals with another";
         }
         List<GreenNode.Leaf> leaves = ProgramTokens.leaves(before);
         if (edit.position() >= leaves.size() || !StringSplit.splittable(before).contains(leaves.get(edit.position()))) {
             return key + " split a literal where + would bind differently";
         }
+        String value = concatenation(inserted);
+        String original = concatenation(removed);
+        if (value == null || original == null) {
+            return key + " may only join string literals with +";
+        }
+        if (!original.equals(value)) {
+            return key + " changed what " + String.join(" ", removed) + " says";
+        }
+        return null;
+    }
+
+    /** The string that literals joined by {@code +} denote, or null for any other tokens. */
+    private static String concatenation(List<String> tokens) {
         StringBuilder value = new StringBuilder();
-        for (int i = 0; i < inserted.size(); i++) {
-            String token = inserted.get(i);
+        for (int i = 0; i < tokens.size(); i++) {
+            String token = tokens.get(i);
             if (i % 2 == 1 ? !token.equals("+") : !isStringLiteral(token)) {
-                return key + " may only join string literals with +";
+                return null;
             }
             if (i % 2 == 0) {
                 value.append(TextBlocks.unescape(token.substring(1, token.length() - 1)));
             }
         }
-        String original = edit.removed().getFirst();
-        if (!isStringLiteral(original) ||
-            !TextBlocks.unescape(original.substring(1, original.length() - 1)).contentEquals(value)) {
-            return key + " changed what " + original + " says";
-        }
-        return null;
+        return value.toString();
     }
 
     private static boolean isStringLiteral(String lexeme) {

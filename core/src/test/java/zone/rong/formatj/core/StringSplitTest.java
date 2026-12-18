@@ -136,6 +136,43 @@ class StringSplitTest {
     }
 
     @Test
+    void literalsJoinedByTheAuthorSplitAsOneString() {
+        String source = method("problems.add(name + \" in \" + where + \" implements more than one of Mod, ClientMod, " +
+            "ServerMod and Primer. Each needs a class of its \" + \"own, so a side's code never loads on the other " +
+            "side and game code never loads at boot\");");
+
+        Style style = Style.builder().set(WrappingRules.MAX_LINE_LENGTH, 100).build();
+
+        String formatted = format(source, style);
+
+        assertTrue(formatted.contains("\"class of its own, so a side's code"), formatted);
+        assertTrue(formatted.lines().allMatch(line -> line.length() <= 100), formatted);
+        assertEquals(formatted, format(formatted, style));
+    }
+
+    @Test
+    void aJoinedLiteralStillSplitsWhereTheAuthorEndedOne() {
+        String regex = "([-+]?)P(?:([-+]?[0-9]+)D)?(T(?:([-+]?[0-9]+)H)?(?:([-+]?[0-9]+)M)?";
+        String source = method("Pattern p = Pattern.compile(\"" + regex + "\" + \"" + regex + "\");");
+
+        String formatted = format(source, Style.defaults());
+
+        assertTrue(formatted.contains("\"" + regex + "\""), formatted);
+        assertFalse(formatted.contains(regex + regex), formatted);
+        assertEquals(formatted, format(formatted, Style.defaults()));
+    }
+
+    @Test
+    void anOctalEscapeKeepsItsLiteralApart() {
+        String source = method("String a = \"" + LONG + "\\1\" + \"2" + LONG + "\";");
+
+        String formatted = format(source, Style.defaults());
+
+        assertTrue(formatted.contains("\\1\""), formatted);
+        assertEquals(formatted, format(formatted, Style.defaults()));
+    }
+
+    @Test
     void anAnnotationKeepsItsStringsWhole() {
         String source = "class A {\n\n    @Comment(\"" + LONG + "\")\n    @Names({ \"" + LONG + "\" })\n" +
             "    boolean b;\n\n}\n";
